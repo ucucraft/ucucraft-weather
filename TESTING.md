@@ -35,6 +35,14 @@ Every section below is a part of [docs/TEST_PROTOCOL.md](docs/TEST_PROTOCOL.md).
 
 - [ ] Sections 0 to 6: setup, calendar and seasons, temperature, local rain and snow, weather systems and movement, wind, fog
 
+### Soft weather borders and steady wind sound
+
+**Kind:** Needs testing · **Environment:** scratch server on the Sundered Sea world with Natural Resources, real client
+
+- [ ] Protocol rows 6.11b and 6.11c: rain and fog fade across region and biome borders, with no jump at the border line
+- [ ] Protocol rows 5.4 and 5.4b: the wind sound follows a running or riding player, survives brief cover and gusts, and stops about 2 s after going indoors
+- [ ] Watch tick time with several players near region borders: each weather sample now makes up to 17 map lookups there (9 elsewhere)
+
 ### Lightning, buffs and plant growth · #5
 
 **Kind:** Needs testing

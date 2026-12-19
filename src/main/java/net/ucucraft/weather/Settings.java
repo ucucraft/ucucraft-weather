@@ -39,7 +39,7 @@ public final class Settings {
 
     public record Fog(boolean enabled, boolean sky, int levels, Map<String, FogProfile> profiles, Map<String, BiomeFog> biomes,
                       boolean shore, String shoreProfile, int shoreDistance, double shoreDensity, double shoreFloor,
-                      double rainMist, String stormProfile) {}
+                      double rainMist, String stormProfile, double biomeBlend, double fadeSeconds) {}
 
     public record WindSpeed(boolean enabled, double min, double tailwind, double headwind) {}
 
@@ -85,6 +85,8 @@ public final class Settings {
     public final Effects effects;
     public final Growth growth;
     public final boolean dailyWeather, greenhouses, shoreIce;
+    /** Blocks over which daily outlooks and region climate fade into their neighbours; 0 for hard edges. */
+    public final double blendDistance;
     public final double particleDensity;
     public final int hudInterval;
     public final Climate climate;
@@ -97,6 +99,7 @@ public final class Settings {
         dailyWeather = config.getBoolean("daily-weather", true);
         greenhouses = config.getBoolean("greenhouses", true);
         shoreIce = config.getBoolean("shore-ice", true);
+        blendDistance = Math.clamp(config.getDouble("blend-distance", 96), 0, 512);
         particleDensity = Math.clamp(config.getDouble("particle-density", 1), 0, 3);
         worlds = Set.copyOf(config.getStringList("worlds"));
         var b = new HashMap<String, Atmosphere.Bounds>();
@@ -184,7 +187,8 @@ public final class Settings {
             Collections.unmodifiableMap(profiles), Map.copyOf(biomeFog),
             config.getBoolean("fog.shore.enabled", true), shoreProfile, Math.clamp(config.getInt("fog.shore.distance", 320), 32, 512),
             Shapes.clamp01(config.getDouble("fog.shore.density", 0.55)), Shapes.clamp01(config.getDouble("fog.shore.floor", 0.3)),
-            config.getDouble("fog.rain-mist", 0.35), stormProfile);
+            config.getDouble("fog.rain-mist", 0.35), stormProfile, Math.clamp(config.getDouble("fog.biome-blend", 24), 0, 64),
+            Math.clamp(config.getDouble("fog.fade-seconds", 8), 0, 60));
 
         var rules = new ArrayList<Rule>();
         int i = 0;

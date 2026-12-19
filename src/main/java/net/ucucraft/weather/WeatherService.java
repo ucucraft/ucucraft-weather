@@ -12,7 +12,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 
 /** Owns the weather of every configured world and computes the weather at any point. */
@@ -56,6 +55,7 @@ public final class WeatherService {
             w.landmasses = climate.landmasses(w.world, settings.bounds(w.world.getName()));
             w.atmosphere.configure(settings.climate, settings.systemTypes, settings.wind, settings.bounds(w.world.getName()),
                 settings.performance.spawnTries());
+            w.atmosphere.blend(settings.blendDistance);
             w.atmosphere.systems().removeIf(s -> w.atmosphere.type(s.type.key()) == null);
         }
         worlds.keySet().removeIf(name -> !settings.worlds.contains(name));
@@ -74,6 +74,7 @@ public final class WeatherService {
             }
             var atmosphere = new Atmosphere(climate.probe(world), settings.climate, settings.systemTypes, settings.wind,
                 settings.bounds(name), settings.performance.spawnTries());
+            atmosphere.blend(settings.blendDistance);
             var w = new WorldWeather(world, atmosphere, data.dayOffset(name));
             Calendar.Date date = w.date(settings.calendar);
             w.landmasses = climate.landmasses(world, settings.bounds(name));
@@ -219,7 +220,7 @@ public final class WeatherService {
         Calendar.Date date = w.date(settings.calendar);
         Sky sky = sky(w, x, z, local, date, loc);
         Atmosphere.Sample sample = sky.sample();
-        DailyWeather outlook = sky.outlook();
+        DailyWeather outlook = sky.outlook().main();
         boolean aurora = sky.aurora();
         boolean snowyBiome = world.isChunkLoaded(x >> 4, z >> 4)
             && settings.rain.snowyBiomes().contains(world.getBiome(x, y, z).getKey().toString());
@@ -231,7 +232,7 @@ public final class WeatherService {
         boolean exposed = surface || world.isChunkLoaded(x >> 4, z >> 4) && y >= world.getHighestBlockYAt(x, z);
         var in = new Temperature.Input(local.belt(), local.region(), y, local.surfaceY(), exposed, date.timeOfDay(),
             settings.calendar.seasonalSwing(date.yearFraction()), sample, events.temperature(world, x, z));
-        Temperature.Breakdown t = temperature.compute(in, outlook.degrees());
+        Temperature.Breakdown t = temperature.compute(in, sky.outlook().degrees());
         double heat = felt && t.total() < settings.thresholds.cold() + 10 ? heatSource(loc) : 0;
         Set<Conditions> conditions = Conditions.of(sample, t.total() + heat, date.timeOfDay(), settings.thresholds, snowyBiome);
         if (outlook == DailyWeather.SLIPPERY || (conditions.contains(Conditions.RAIN)
@@ -242,7 +243,7 @@ public final class WeatherService {
     }
 
     /** The open-sky weather over a column: moving systems, the day's outlook, auroras and event winds. */
-    public record Sky(Atmosphere.Sample sample, DailyWeather outlook, boolean aurora) {}
+    public record Sky(Atmosphere.Sample sample, DailyWeather.Mix outlook, boolean aurora) {}
 
     /**
      * The weather over a column, the same for every observer and wherever players are. Never loads
@@ -251,10 +252,7 @@ public final class WeatherService {
     public Sky sky(WorldWeather w, int x, int z, ClimateSource.Local local, Calendar.Date date, Location at) {
         World world = w.world;
         Atmosphere.Sample sample = w.atmosphere.sample(x, z, w.seconds);
-        DailyWeather outlook = settings.dailyWeather
-            ? DailyWeather.forecast(world.getSeed(), date.day(), DailyWeather.region(local.region(), x, z),
-                date.season().key(), settings.climate.region(local.region()).wetness())
-            : DailyWeather.FAIR;
+        DailyWeather.Mix outlook = settings.dailyWeather ? outlook(w, x, z, local, date) : DailyWeather.Mix.of(DailyWeather.FAIR);
         sample = outlook.apply(sample, w.atmosphere.windOverride() != null);
         boolean aurora = events.auroraAt(at);
         // An aurora clears the weather systems as well as the extra snowy-biome showers.
@@ -263,6 +261,29 @@ public final class WeatherService {
         if (eventWind != null) sample = new Atmosphere.Sample(sample.precipitation(), sample.storm(), sample.fog(),
             sample.cloud(), sample.wind().plus(eventWind));
         return new Sky(sample, outlook, aurora);
+    }
+
+    private record Area(String region, String key) {}
+
+    /**
+     * Today's outlook at a column, blended with neighbouring areas' within the blend distance, so
+     * a rainy region's rain thins out and a misty one's fog thickens across the border.
+     */
+    private DailyWeather.Mix outlook(WorldWeather w, int x, int z, ClimateSource.Local local, Calendar.Date date) {
+        long seed = w.world.getSeed(), day = date.day();
+        String season = date.season().key();
+        DailyWeather main = DailyWeather.forecast(seed, day, DailyWeather.region(local.region(), x, z), season,
+            settings.climate.region(local.region()).wetness());
+        var probe = w.atmosphere.probe();
+        var areas = Blend.shares(x, z, w.atmosphere.blend(), (px, pz) -> {
+            String region = probe.region(px, pz);
+            return new Area(region, DailyWeather.region(region, (int) Math.floor(px), (int) Math.floor(pz)));
+        });
+        if (areas.size() <= 1) return DailyWeather.Mix.of(main);
+        var shares = new EnumMap<DailyWeather, Double>(DailyWeather.class);
+        areas.forEach((area, share) -> shares.merge(DailyWeather.forecast(seed, day, area.key(), season,
+            settings.climate.region(area.region()).wetness()), share, Double::sum));
+        return DailyWeather.Mix.of(main, shares);
     }
 
     /**
@@ -327,11 +348,20 @@ public final class WeatherService {
         FogChoice event = events.fog(loc);
         if (s.aurora()) return event == null ? FogChoice.NONE : event;
         FogChoice best = FogChoice.NONE;
-        Biome biome = loc.getBlock().getBiome();
-        Settings.BiomeFog bf = f.biomes().get(biome.getKey().toString());
         double ambient = ambientFog(s.date().timeOfDay(), "heartland".equals(s.local().region()));
-        if (bf != null)
-            best = best.max(new FogChoice(bf.profile(), Shapes.clamp01(bf.density() * s.date().season().fog() * ambient), "biome"));
+        // Biome haze thickens over biome-blend blocks into the biome instead of at its first block.
+        int y = loc.getBlockY();
+        var biomes = Blend.shares(loc.getX(), loc.getZ(), f.biomeBlend(), (px, pz) -> {
+            int bx = (int) Math.floor(px), bz = (int) Math.floor(pz);
+            return world.isChunkLoaded(bx >> 4, bz >> 4) ? world.getBiome(bx, y, bz).getKey().toString() : null;
+        });
+        var byProfile = new HashMap<String, Double>();
+        biomes.forEach((key, share) -> {
+            Settings.BiomeFog bf = f.biomes().get(key);
+            if (bf != null) byProfile.merge(bf.profile(), share * bf.density(), Double::sum);
+        });
+        for (var e : byProfile.entrySet())
+            best = best.max(new FogChoice(e.getKey(), Shapes.clamp01(e.getValue() * s.date().season().fog() * ambient), "biome"));
         double coast = f.shore() ? shore.coastDistance(this, w, loc, s.local().openSea()) : -1;
         boolean unmappedShore = f.shore() && coast < 0 && shore.isShore(this, w, loc);
         return best.max(weatherFog(s.date(), s.local(), s.weather(), coast, unmappedShore, event));

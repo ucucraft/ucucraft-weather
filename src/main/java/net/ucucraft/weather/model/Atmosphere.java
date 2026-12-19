@@ -49,6 +49,8 @@ public final class Atmosphere {
     private int spawnTries;
     /** Test override for the prevailing wind; null for the climate's wind. */
     private Vec windOverride;
+    /** Radius over which belt and region climate blend across their borders; 0 for hard edges. */
+    private double blend;
 
     public Atmosphere(Probe probe, Climate climate, List<SystemType> types, WindSettings wind, Bounds bounds, int spawnTries) {
         this.probe = probe;
@@ -88,15 +90,34 @@ public final class Atmosphere {
         return windOverride;
     }
 
+    /** Blocks over which belt and region climate fade into their neighbours (see {@link Blend}). */
+    public void blend(double radius) {
+        this.blend = Math.max(0, radius);
+    }
+
+    public double blend() {
+        return blend;
+    }
+
+    public Probe probe() {
+        return probe;
+    }
+
+    /** The belt and region of a column, the key belt and region climate blend by. */
+    private record Spot(Belt belt, String region) {}
+
     /** Prevailing wind at a point, without the systems' own wind. */
     public Vec prevailing(double x, double z, double seconds) {
         if (windOverride != null) return windOverride;
-        Belt belt = probe.belt(x, z);
+        return prevailing(probe.belt(x, z), probe.region(x, z), seconds);
+    }
+
+    private Vec prevailing(Belt belt, String region, double seconds) {
         Climate.BeltClimate b = climate.belt(belt);
         double period = Math.max(1, wind.periodMinutes()) * 60;
         double phase = 2 * Math.PI * seconds / period;
         double from = b.windFrom() + wind.swingDegrees() * Math.sin(phase + belt.ordinal() * 0.7);
-        double strength = b.windStrength() * climate.region(probe.region(x, z)).wind()
+        double strength = b.windStrength() * climate.region(region).wind()
             * (1 - wind.gustiness() + wind.gustiness() * (0.5 + 0.5 * Math.sin(phase * 1.618 + belt.ordinal())));
         return Vec.fromCompass(from).times(strength);
     }
@@ -201,9 +222,19 @@ public final class Atmosphere {
                 extra = extra.plus(new Vec(dz / d, -dx / d).times(s.type.spin() * k));
             }
         }
-        Climate.RegionClimate region = climate.region(probe.region(x, z));
-        double precipitation = Shapes.clamp01((1 - dry) * region.wetness());
-        return new Sample(precipitation, storm, Shapes.clamp01(fog * region.fog()), cloud,
-            prevailing(x, z, seconds).plus(extra));
+        // Region wetness, fog and wind, and the belt's wind, fade across borders instead of
+        // switching at the line, so a shower or a breeze doesn't stop dead at a region edge.
+        double wetness = 0, fogScale = 0;
+        Vec base = windOverride != null ? windOverride : Vec.ZERO;
+        for (var e : Blend.shares(x, z, blend, (px, pz) -> new Spot(probe.belt(px, pz), probe.region(px, pz))).entrySet()) {
+            Spot spot = e.getKey();
+            double share = e.getValue();
+            Climate.RegionClimate region = climate.region(spot.region());
+            wetness += share * region.wetness();
+            fogScale += share * region.fog();
+            if (windOverride == null) base = base.plus(prevailing(spot.belt(), spot.region(), seconds).times(share));
+        }
+        double precipitation = Shapes.clamp01((1 - dry) * wetness);
+        return new Sample(precipitation, storm, Shapes.clamp01(fog * fogScale), cloud, base.plus(extra));
     }
 }

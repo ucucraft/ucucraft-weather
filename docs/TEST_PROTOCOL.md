@@ -98,7 +98,8 @@ Use `/climate temp`. It prints every term: mean, season, day, altitude, weather,
 | 5.1 | `/climate wind set 270 1` outdoors. | Nearby players can see pale wind particles; HUD wind `1.00→E`; `windy` condition. | |
 | 5.2 | Face east and walk; check speed with `/attribute @s minecraft:movement_speed get`. | About +12% while facing downwind; about −8% facing west. Under 0.45 strength no change. | |
 | 5.3 | Go under a roof. | Modifier removed; no particles; no wind sound. | |
-| 5.4 | Wind ≥ 0.65: listen. Then step under a roof. | A low wind ambience from upwind about every 7 s (pack: soul-sand-valley and elytra wind; without the pack: elytra flying). Under the roof it stops at once. | |
+| 5.4 | Wind ≥ 0.65: listen. Then step under a roof. | A low wind ambience, renewed about every 7 s (pack: soul-sand-valley and elytra wind; without the pack: elytra flying). Under the roof it stops after about 2 s. | |
+| 5.4b | Wind ≥ 0.65: sprint 200 blocks, then ride a horse or boat; walk under single trees; `/climate wind set 0 0.6`. | The wind sound never drops out while moving or passing under trees. At 0.6 it keeps playing (it stops below 0.55, starts again at 0.65). | |
 | 5.5 | In a forest biome with wind ≥ 0.45. | Leaf particles fall around you. | |
 | 5.6 | Creative or spectator mode. | No speed modifier; no effects. | |
 | 5.7 | Quit and rejoin while a modifier is active. | `/attribute … modifier` list has no `ucucraftweather:wind`. | |
@@ -120,6 +121,8 @@ Fog is real client fog (like the nether's), per player, drawn by moving the play
 | 6.9 | Fog at night: `/time set 18000`, `/climate fog mist 1`. | Fog is dark, not glowing (night still darkens it). | |
 | 6.10 | Go down a cave more than 8 blocks below the surface in a foggy biome. | No fog underground. | |
 | 6.11 | Set `fog.enabled: false`, `/climate reload`. | No fog anywhere; `/climate pack` shows `plain`. Restore. | |
+| 6.11b **(map)** | Find a border where `/climate` shows a rainy outlook on one side and misty on the other (or `daily-weather` on, any two outlooks). Walk across slowly with the HUD on. | Over about 190 blocks `p` falls and `f` rises gradually; no jump at the border line. Rain fades out over about 5 s once `p` drops under 0.25. Fog thickens over several seconds, never at once. | |
+| 6.11c | Walk from plains into a pale garden or swamp. | Haze starts thin about 24 blocks before the biome and thickens over a few seconds; leaving it, it lifts the same way. | |
 | 6.12 | Change a profile colour in config.yml, `/climate reload`, then restart. | After reload: a warning only if profiles were added or renamed; the colour changes after the restart. | |
 
 ## 7. Lightning

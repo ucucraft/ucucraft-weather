@@ -52,6 +52,8 @@ public final class PlayerWeather implements Listener {
         FogChoice stable = FogChoice.NONE;
         String pending;
         int pendingTicks;
+        /** Ticks saved towards the next fog level step; one step costs fade-seconds × 20 / levels. */
+        double fadeBudget;
         net.ucucraft.weather.fx.SkyFx.Look sky;
         net.ucucraft.weather.fx.SkyFx.Look skyOverride;
         ItemDisplay corona, moon, bloodMoon;
@@ -62,6 +64,8 @@ public final class PlayerWeather implements Listener {
         double speedModifier;
         long lastWindSound;
         boolean windSounding;
+        /** When the player went under cover, or 0 while exposed. */
+        long shelteredSince;
         final WeatherService.ShoreCache shore = new WeatherService.ShoreCache();
     }
 
@@ -142,10 +146,15 @@ public final class PlayerWeather implements Listener {
         }
     }
 
-    /** A short hold rejects one-sample biome changes. Only the timeline slot changes between samples. */
+    /**
+     * A short hold rejects one-sample biome changes. Fog moves one density level at a time, at most
+     * one level per fade-seconds × 20 / levels ticks, so it rolls in and lifts instead of snapping.
+     * Only the timeline slot changes between samples.
+     */
     public void updateSky() {
         if (service.fx() == null) return;
         int levels = service.settings().fog.levels();
+        double stepTicks = service.settings().fog.fadeSeconds() * 20 / levels;
         for (Player p : org.bukkit.Bukkit.getOnlinePlayers()) {
             State s = states.get(p.getUniqueId());
             if (s == null || s.snapshot == null) continue;
@@ -161,6 +170,12 @@ public final class PlayerWeather implements Listener {
                 s.stable = target;
             } else s.pendingTicks += 2;
 
+            s.fadeBudget = Math.min(s.fadeBudget + 2, Math.max(2, stepTicks));
+            if (s.fogOverride == null && s.fadeBudget < stepTicks) {
+                service.fx().sky().apply(p, s.fog, s.sky);
+                continue;
+            }
+            FogChoice before = s.fog;
             // Fade to the shared lightest shade before changing hue. Stay on the current
             // level near a rounding boundary so tiny changes don't keep flipping the clock.
             int level = (int)Math.round(s.fog.density() * levels);
@@ -173,6 +188,8 @@ public final class PlayerWeather implements Listener {
                 else if (Math.abs(delta) > 0.62) level += delta > 0 ? 1 : -1;
                 s.fog = level <= 0 ? FogChoice.NONE : new FogChoice(s.stable.profile(), level / (double) levels, s.stable.source());
             }
+            if (before.density() != s.fog.density() || !Objects.equals(before.profile(), s.fog.profile()))
+                s.fadeBudget = Math.max(0, s.fadeBudget - stepTicks);
             service.fx().sky().apply(p, s.fog, s.sky);
         }
     }
@@ -349,23 +366,36 @@ public final class PlayerWeather implements Listener {
         s.speedModifier = 0;
     }
 
-    /** Wind ambience while exposed and windy; cut off as soon as either stops. */
+    /** How far below wind.sound.min-strength a playing wind sound keeps going. */
+    private static final double WIND_SOUND_RELEASE = 0.1;
+    /** How long under cover before a playing wind sound stops. */
+    private static final long WIND_SHELTER_MILLIS = 2000;
+
+    /**
+     * Wind ambience while exposed and windy. It starts at min-strength and keeps going until the
+     * wind drops a little below it, so gusts around the threshold don't toggle it, and brief cover
+     * (a tree, an overhang) doesn't cut it: it stops after two seconds under a roof. The sound is
+     * attached to the player, so walking, running or riding doesn't leave it behind.
+     */
     private void windSound(Player p, State s, Snapshot snap, Settings st) {
         var sound = st.windFx.sound();
         if (sound == null) return;
         boolean pack = service.fx() != null && service.fx().hasPack(p);
-        if (!snap.exposed() || snap.weather().windStrength() < st.windFx.soundMin()) {
+        long now = System.currentTimeMillis();
+        if (snap.exposed()) s.shelteredSince = 0;
+        else if (s.shelteredSince == 0) s.shelteredSince = now;
+        boolean windy = snap.weather().windStrength() >= st.windFx.soundMin() - (s.windSounding ? WIND_SOUND_RELEASE : 0);
+        boolean sheltered = s.shelteredSince != 0 && (!s.windSounding || now - s.shelteredSince >= WIND_SHELTER_MILLIS);
+        if (!windy || sheltered) {
             if (s.windSounding) sound.stop(p);
             s.windSounding = false;
+            s.lastWindSound = 0;
             return;
         }
-        long now = System.currentTimeMillis();
-        if (now - s.lastWindSound < Math.max(1000, sound.intervalMillis())) return;
+        if (!snap.exposed() || now - s.lastWindSound < Math.max(1000, sound.intervalMillis())) return;
         s.lastWindSound = now;
         s.windSounding = true;
-        // From upwind, a few blocks off, so it has a direction.
-        Vec wind = snap.weather().wind().times(-6 / Math.max(0.01, snap.weather().windStrength()));
-        sound.play(p, p.getLocation().add(wind.x(), 2, wind.z()), pack);
+        sound.follow(p, pack);
     }
 
     private void hud(Player p, State s, WorldWeather w) {
@@ -392,6 +422,7 @@ public final class PlayerWeather implements Listener {
         s.desired = s.stable = s.fog = FogChoice.NONE;
         s.pending = null;
         s.pendingTicks = 0;
+        s.fadeBudget = 0;
         s.sky = null;
         if (service.fx() != null) service.fx().sky().clear(p);
         removeSpeed(p, s);

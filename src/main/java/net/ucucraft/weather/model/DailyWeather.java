@@ -1,5 +1,6 @@
 package net.ucucraft.weather.model;
 
+import java.util.Map;
 import java.util.SplittableRandom;
 
 /** One reproducible outlook per authored region and calendar day, independent of visit order. */
@@ -32,11 +33,43 @@ public enum DailyWeather {
     }
 
     public Atmosphere.Sample apply(Atmosphere.Sample base, boolean fixedWind) {
-        double rain = this == RAINY ? Math.max(0.46, base.precipitation()) : base.precipitation();
-        double fog = this == MISTY ? Math.max(0.53, base.fog()) : base.fog();
-        Vec wind = base.wind();
-        if (this == WINDY && !fixedWind && wind.length() < 0.85)
-            wind = wind.length() < 0.001 ? new Vec(0.85, 0) : wind.times(0.85 / wind.length());
-        return new Atmosphere.Sample(rain, base.storm(), fog, Math.max(rain, base.cloud()), wind);
+        return Mix.of(this).apply(base, fixedWind);
+    }
+
+    /**
+     * The outlooks around a point, blended across area borders: the share of rainy, misty and
+     * windy days, and the mean temperature shift. {@code main} is the outlook of the area the
+     * point is in, for conditions and display.
+     */
+    public record Mix(DailyWeather main, double rainy, double misty, double windy, double degrees) {
+        /** Floors a full rainy, misty or windy day sets under precipitation, fog and wind. */
+        static final double RAIN = 0.46, FOG = 0.53, WIND = 0.85;
+
+        public static Mix of(DailyWeather only) {
+            return new Mix(only, only == RAINY ? 1 : 0, only == MISTY ? 1 : 0, only == WINDY ? 1 : 0, only.degrees());
+        }
+
+        /** @param shares outlook → share, summing to 1 */
+        public static Mix of(DailyWeather main, Map<DailyWeather, Double> shares) {
+            double rainy = 0, misty = 0, windy = 0, degrees = 0;
+            for (var e : shares.entrySet()) {
+                double share = e.getValue();
+                if (e.getKey() == RAINY) rainy += share;
+                if (e.getKey() == MISTY) misty += share;
+                if (e.getKey() == WINDY) windy += share;
+                degrees += share * e.getKey().degrees();
+            }
+            return new Mix(main, rainy, misty, windy, degrees);
+        }
+
+        public Atmosphere.Sample apply(Atmosphere.Sample base, boolean fixedWind) {
+            double rain = Math.max(RAIN * rainy, base.precipitation());
+            double fog = Math.max(FOG * misty, base.fog());
+            Vec wind = base.wind();
+            double floor = WIND * windy;
+            if (!fixedWind && floor > 0 && wind.length() < floor)
+                wind = wind.length() < 0.001 ? new Vec(floor, 0) : wind.times(floor / wind.length());
+            return new Atmosphere.Sample(rain, base.storm(), fog, Math.max(rain, base.cloud()), wind);
+        }
     }
 }

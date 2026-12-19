@@ -108,7 +108,8 @@ wind:
     particle: TINTED_LEAVES
     count: 4
     biomes: [forest, taiga, jungle, grove, garden, cherry, swamp]
-  # Wind ambience while exposed and windy, from upwind; it stops when you go indoors or the wind drops.
+  # Wind ambience while exposed and windy; it follows the player. It starts at min-strength, keeps
+  # going until the wind drops 0.1 below it, and stops after two seconds under a roof.
   # key is the weather pack's sound; fallback plays for players without the pack.
   sound: {key: "ucucraft_weather:ambient.wind", fallback: minecraft:item.elytra.flying, volume: 0.7, pitch: 1.0,
           interval: 7s, min-strength: 0.65, category: ambient}
@@ -163,6 +164,11 @@ fog:
   # Precipitation adds mist: density = precipitation × this.
   rain-mist: 0.35
   storm-profile: storm
+  # Biome fog fades in over this many blocks around a biome's edge (0: starts at the edge).
+  biome-blend: 24
+  # Seconds for fog to go from clear to full density, so it rolls in and lifts gradually.
+  # A change of profile thins the old fog before the new one thickens. 0: as fast as possible.
+  fade-seconds: 8
 
 # Event skies for each player: the eclipse darkening and its corona, the blood moon's red night,
 # the aurora's violet night.
@@ -295,6 +301,10 @@ debug:
 
 # Gameplay and cosmetic controls. Existing seasonal temperature and moving systems stay active.
 daily-weather: true
+# Blocks over which each region's daily outlook and climate (wetness, fog, wind) fade into the
+# neighbour's: rain thins out and fog thickens across a band about twice this wide instead of
+# switching at the border. 0 for hard edges.
+blend-distance: 96
 greenhouses: true
 shore-ice: true
 particle-density: 1.0  # 0..3 for ambient weather, seismic dust and wave spray

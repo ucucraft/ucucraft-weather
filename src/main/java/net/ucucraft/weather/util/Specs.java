@@ -53,6 +53,13 @@ public final class Specs {
             player.playSound(at, k, category, vol, pitch);
         }
 
+        /** Plays attached to the player, so it stays with them while they walk, run or ride. */
+        public void follow(Player player, boolean pack) {
+            String k = pack || fallback == null ? key : fallback;
+            if (!pack && fallback == null && net.ucucraft.weather.fx.Sounds.defines(key)) return;
+            player.playSound(player, k, category, volume, pitch);
+        }
+
         public void stop(Player player) {
             player.stopSound(key, category);
             if (fallback != null) player.stopSound(fallback, category);
