@@ -128,7 +128,7 @@ The season shaders were checked on one Mac (Metal through Vulkan) on a flat test
 - [ ] After the event, chunks are restored from backup, including chunks that were unloaded; a broken backup is quarantined
 - [ ] Stopping the server mid-Blight and starting again resumes or restores cleanly
 
-### Relic temper
+### Relic temper · #16
 
 **Kind:** Needs testing · **Environment:** real client with Countries and a Hearth Ember or Sun Urn in a country shrine
 
