@@ -46,6 +46,20 @@ class SeasonShaderTest {
         assertEquals("terrain.vsh", meta.getAsJsonObject("sodium").getAsJsonArray("ignored_shaders").get(0).getAsString());
     }
 
+    /** Custom biome colours (an orange autumn forest, cherry groves) are far from the colour maps the
+     *  season cubics were fitted on, and the cubics turned them magenta; the weight fades them out. */
+    @Test void theSeasonRepaintFadesOutAwayFromTheColourMaps() throws Exception {
+        String glsl;
+        try (var in = SeasonShaderTest.class.getResourceAsStream("/shaders/include/seasons.glsl")) {
+            glsl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertTrue(glsl.contains("float season_map_distance(vec3 c)"));
+        String weight = glsl.substring(glsl.indexOf("float season_weight(vec3 c)"), glsl.indexOf("vec3 season_tint(vec3 c, int code)"));
+        assertTrue(weight.contains("season_map_distance(c)"), "season_weight fades with the distance from the maps");
+        assertFalse(java.util.regex.Pattern.compile("\\b(float|vec2|vec3|bool|int)\\s+(out|in|inout|sample|filter|input|output)\\b").matcher(glsl).find(),
+            "no GLSL keyword used as a variable name");
+    }
+
     /** Sodium Extra patches its own fog varyings into Sodium's terrain shader at locations 4 and 5. */
     @Test void sodiumVaryingsLeaveRoomForSodiumExtra() throws Exception {
         for (String stage : List.of("vsh", "fsh")) {

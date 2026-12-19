@@ -99,6 +99,44 @@ const vec3 SEASON_COEFFICIENTS[80] = vec3[](
 
 const vec3 SEASON_FIXED[8] = vec3[](vec3(97, 153, 97), vec3(128, 167, 85), vec3(141, 177, 39), vec3(32, 128, 48), vec3(76, 118, 60), vec3(106, 112, 57), vec3(144, 129, 77), vec3(158, 129, 77));
 
+// Each colour map's plane in colour space (origin, two axes, normal) and its outline in that plane,
+// 12 corners counter-clockwise.
+const int SEASON_MAPS = 3;
+const int SEASON_OUTLINE = 12;
+const vec3 SEASON_PLANES[12] = vec3[](
+    vec3(0.540769, 0.738374, 0.383214), vec3(0.686301, -0.207886, 0.696975), vec3(0.715821, 0.023351, -0.697893), vec3(-0.128807, -0.977874, -0.164835),
+    vec3(0.426900, 0.668538, 0.228605), vec3(0.686893, -0.208136, 0.696317), vec3(0.714849, 0.020751, -0.698971), vec3(0.131032, 0.977880, 0.163040),
+    vec3(0.630495, 0.450874, 0.283228), vec3(-1.155087, 2.516449, 1.154668), vec3(-1.779743, -1.633243, 1.779054), vec3(-2.120917, 0.000017, -2.121724)
+);
+const vec2 SEASON_OUTLINES[36] = vec2[](
+    vec2(-0.321364, -0.058393), vec2(0.125749, -0.174359), vec2(0.125707, -0.168815), vec2(0.124264, -0.085563), vec2(0.119585, 0.066952), vec2(0.115283, 0.169572), vec2(0.112466, 0.183397), vec2(0.104350, 0.180520), vec2(0.078414, 0.166527), vec2(-0.315982, -0.052778), vec2(-0.318673, -0.055585), vec2(-0.318673, -0.055585),
+    vec2(-0.399131, -0.070824), vec2(0.149785, -0.214183), vec2(0.151552, -0.194665), vec2(0.151478, -0.183576), vec2(0.151293, -0.155854), vec2(0.151108, -0.128132), vec2(0.146748, -0.003333), vec2(0.139103, 0.207373), vec2(0.136262, 0.226747), vec2(0.062739, 0.187452), vec2(-0.331032, -0.031591), vec2(-0.396437, -0.068021),
+    vec2(-0.217239, 0.096894), vec2(-0.207372, 0.090489), vec2(-0.177768, 0.071274), vec2(-0.158031, 0.058464), vec2(-0.059346, -0.005586), vec2(0.108417, -0.114468), vec2(0.230364, 0.203082), vec2(0.230364, 0.203082), vec2(0.230364, 0.203082), vec2(0.230364, 0.203082), vec2(0.230364, 0.203082), vec2(0.230364, 0.203082)
+);
+
+// How far a colour is from the nearest colour map: its height above the map's plane together with
+// how far it falls outside the map's outline.
+float season_map_distance(vec3 c) {
+    float best = 1e9;
+    for (int m = 0; m < SEASON_MAPS; m++) {
+        vec3 d = c - SEASON_PLANES[4 * m];
+        float h = dot(d, SEASON_PLANES[4 * m + 3]);
+        vec2 p = vec2(dot(d, SEASON_PLANES[4 * m + 1]), dot(d, SEASON_PLANES[4 * m + 2]));
+        bool inside = true;
+        float outside = 1e9;
+        for (int i = 0; i < SEASON_OUTLINE; i++) {
+            vec2 a = SEASON_OUTLINES[m * SEASON_OUTLINE + i];
+            vec2 e = SEASON_OUTLINES[m * SEASON_OUTLINE + (i + 1) % SEASON_OUTLINE] - a;
+            if (e.x * (p.y - a.y) - e.y * (p.x - a.x) < 0.0) inside = false;
+            float t = clamp(dot(p - a, e) / max(dot(e, e), 1e-12), 0.0, 1.0);
+            outside = min(outside, length(p - a - t * e));
+        }
+        if (inside) outside = 0.0;
+        best = min(best, sqrt(h * h + outside * outside));
+    }
+    return best;
+}
+
 vec3 season_look(int look, vec3 c) {
     float r = c.r, g = c.g, b = c.b;
     float t[20] = float[](1, r, g, b, r*r, r*g, r*b, g*g, g*b, b*b, r*r*r, r*r*g, r*r*b, r*g*g, r*g*b, r*b*b, g*g*g, g*g*b, g*b*b, b*b*b);
@@ -114,7 +152,8 @@ int season_code(sampler2D lightmap) {
 }
 
 // How much a tint belongs to the colour maps: yellow-green to green and leaf-litter brown, not
-// white (untinted), grey, water blue or redstone red.
+// white (untinted), grey, water blue or redstone red, and near enough to the maps that the fit holds
+// (custom biome colours, and their blends with their neighbours, keep their own colour).
 float season_weight(vec3 c) {
     float high = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b)), chroma = high - low;
     if (chroma < 0.12) return 0.0;
@@ -123,8 +162,10 @@ float season_weight(vec3 c) {
     if (high == c.r) hue = 60.0 * mod((c.g - c.b) / chroma, 6.0);
     else if (high == c.g) hue = 60.0 * ((c.b - c.r) / chroma + 2.0);
     else hue = 60.0 * ((c.r - c.g) / chroma + 4.0);
-    return smoothstep(0.12, 0.16, chroma) * (1.0 - smoothstep(0.76, 0.84, chroma))
+    float w = smoothstep(0.12, 0.16, chroma) * (1.0 - smoothstep(0.76, 0.84, chroma))
         * smoothstep(8.0, 14.0, hue) * (1.0 - smoothstep(150.0, 158.0, hue));
+    if (w <= 0.0) return 0.0;
+    return w * (1.0 - smoothstep(0.023529, 0.070588, season_map_distance(c)));
 }
 
 // A tint in the season the code names: look = code / SEASON_STEPS (spring, summer, autumn,

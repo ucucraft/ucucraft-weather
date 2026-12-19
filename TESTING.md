@@ -12,6 +12,17 @@ Fog is drawn with the player clock. Another plugin that sets a player's time wou
 
 ## To test
 
+### Season colours on custom biomes
+
+**Kind:** Needs testing · **Environment:** real client, vanilla renderer and Sodium
+
+In autumn the orange dappled forest's grass came out magenta and swamp vines purple and cyan: the season shader repainted colours far from vanilla's colour maps. It now fades out there. Checked by evaluating the shader on the datapack's biome colours and their blends, and by compiling it with macOS OpenGL; not yet seen in a client.
+
+- [ ] Dappled forest in autumn: orange grass and leaves, no magenta, including where it meets plains
+- [ ] Swamps and mangroves in autumn and winter: vines and leaves olive, no purple or cyan
+- [ ] Cherry groves keep their own grass in every season
+- [ ] Ordinary forests and plains still turn orange in autumn and dull in winter, with Sodium too
+
 ### Eclipse at sunrise, sandstorm music and the plain season line · #13
 
 **Kind:** Needs testing · **Environment:** staging server with a real client and the weather pack
