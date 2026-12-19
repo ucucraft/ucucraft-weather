@@ -12,7 +12,7 @@ Fog is drawn with the player clock. Another plugin that sets a player's time wou
 
 ## To test
 
-### Season colours on custom biomes
+### Season colours on custom biomes · #14
 
 **Kind:** Needs testing · **Environment:** real client, vanilla renderer and Sodium
 
@@ -46,7 +46,7 @@ Every section below is a part of [docs/TEST_PROTOCOL.md](docs/TEST_PROTOCOL.md).
 
 - [ ] Sections 0 to 6: setup, calendar and seasons, temperature, local rain and snow, weather systems and movement, wind, fog
 
-### Soft weather borders and steady wind sound
+### Soft weather borders and steady wind sound · #15
 
 **Kind:** Needs testing · **Environment:** scratch server on the Sundered Sea world with Natural Resources, real client
 
