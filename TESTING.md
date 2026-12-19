@@ -12,7 +12,7 @@ Fog is drawn with the player clock. Another plugin that sets a player's time wou
 
 ## To test
 
-### Eclipse at sunrise, sandstorm music and the plain season line
+### Eclipse at sunrise, sandstorm music and the plain season line · #13
 
 **Kind:** Needs testing · **Environment:** staging server with a real client and the weather pack
 
