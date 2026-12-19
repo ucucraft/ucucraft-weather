@@ -41,16 +41,17 @@ events:
   solar_eclipse:
     fog: {profile: storm, density: 0.36}
     enabled: true
-    # A sky event, like the aurora: one roll per day at dawn (0–1800 ticks), outside the weighted
-    # pool. It lasts the whole day and ends at dusk; it takes no event slot and doesn't delay others.
-    # duration and weight are ignored.
+    # A sky event, like the aurora: one roll per day as the day begins, outside the weighted pool,
+    # so it starts at sunrise. It takes no event slot and doesn't delay others. duration and weight
+    # are ignored.
     daily-chance: 0.05
     cooldown: 0s
-    # Global. The moon slides across the sun all morning, covers it around midday and leaves in the
-    # afternoon. totality: the share of the day the sun is fully hidden (0.25 = 2.5 minutes). The sky
-    # only darkens strongly near and during totality; the server darkens too, so monsters spawn and
-    # the undead stop burning, as at night.
-    totality: 0.25
+    # Global. partial: how long the moon takes to cover the sun, and again to leave it. total: how
+    # long the sun stays fully hidden. The event ends when the sun is clear. The sky only darkens
+    # strongly near and during totality; the server darkens too, so monsters spawn and the undead
+    # stop burning, as at night.
+    partial: 90s
+    total: 150s
     temperature: -4
     # Beds don't work while the sun is dark (set true to allow sleeping).
     sleep: false
@@ -186,6 +187,10 @@ events:
     biomes: [minecraft:desert, minecraft:badlands, minecraft:eroded_badlands, minecraft:wooded_badlands]
     wind: 1.2
     effects: [{type: slowness, amplifier: 0}]
+    # Chance that a storm brings music: an original dance tune on note blocks, played passes times
+    # (about 13 seconds each) to everyone in the thick of it, on the music slider. sound plays a
+    # sound from the resource pack once instead, for a recording the server has the rights to.
+    music: {chance: 0.15, passes: 5, volume: 0.7, sound: ""}
     sounds:
       start: {key: "ucucraft_weather:sandstorm.gust", fallback: minecraft:entity.husk.ambient, volume: 1.0, pitch: 0.6}
       loop: {key: "ucucraft_weather:sandstorm.wind", fallback: minecraft:item.elytra.flying, volume: 0.9, pitch: 1.0, interval: 6s}

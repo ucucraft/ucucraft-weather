@@ -14,15 +14,14 @@ import net.ucucraft.weather.WeatherPlugin;
 import net.ucucraft.weather.integration.WorldEventsBridge;
 import net.ucucraft.weather.model.Conditions;
 import net.ucucraft.weather.util.ActionBars;
-import net.ucucraft.weather.util.Durations;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
- * The line above the hotbar: "Season — weather", plus any event running where the player
- * stands with its time left (weather events and UcucraftWorldEvents events such as the Blight).
+ * The line above the hotbar: "Season — weather", plus the name of any event running where the
+ * player stands (weather events and world events such as the Blight), without a countdown.
  * It waits while another plugin's action bar message is showing (see {@link ActionBars}) and
  * while the debug HUD is on. Players turn it off and on with /climate hud; the choice is kept.
  */
@@ -92,13 +91,10 @@ public final class SeasonLine implements Runnable {
         var events = new ArrayList<Component>();
         for (var event : plugin.service().events().active(player.getWorld())) {
             if (!event.covers(loc)) continue;
-            events.add(event(lang, lang.name("event", event.key()), Durations.format(event.remainingTicks() * 50)));
+            events.add(event(lang.name("event", event.key())));
         }
-        long now = System.currentTimeMillis();
         for (var event : worldEvents) {
-            if (!event.covers(loc)) continue;
-            String left = event.endsAt() > now ? Durations.format(event.endsAt() - now) : "";
-            events.add(event(lang, lang.name("event", event.id(), event.label()), left));
+            if (event.covers(loc)) events.add(event(lang.name("event", event.id(), event.label())));
         }
         Component separator = MM.deserialize(lang.raw("hud.separator"));
         if (plugin.gear() != null) events.addAll(0, plugin.gear().readings(player, snap));
@@ -106,9 +102,8 @@ public final class SeasonLine implements Runnable {
         return line;
     }
 
-    private static Component event(Lang lang, String name, String left) {
-        return MM.deserialize(lang.raw(left.isEmpty() ? "hud.event-open" : "hud.event"),
-            Placeholder.unparsed("event", name), Placeholder.unparsed("time", left));
+    private static Component event(String name) {
+        return MM.deserialize(Lang.get().raw("hud.event-open"), Placeholder.unparsed("event", name));
     }
 
     private static TextColor color(String value) {

@@ -12,6 +12,15 @@ Fog is drawn with the player clock. Another plugin that sets a player's time wou
 
 ## To test
 
+### Eclipse at sunrise, sandstorm music and the plain season line
+
+**Kind:** Needs testing · **Environment:** staging server with a real client and the weather pack
+
+- With `daily-chance: 1` on solar_eclipse, the eclipse starts within a second of sunrise (`time set 0`), the moon slides onto the sun in about 90 s, totality lasts about 150 s, and the event ends when the sun is clear.
+- The moon and corona glide with the sun, with no jumps or lag, also while walking; the sky does not step darker the moment the moon touches the sun.
+- With `music.chance: 1` on sandstorm, a forced sandstorm plays the note block tune to players inside it, on the music slider, and stops when the storm ends.
+- The season line above the hotbar names a running event without a countdown.
+
 Every section below is a part of [docs/TEST_PROTOCOL.md](docs/TEST_PROTOCOL.md). Tick its rows in the issue.
 
 ### Weather screens with Countries · #3

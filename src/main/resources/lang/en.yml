@@ -21,7 +21,6 @@ hud:
   # <weather>, <day>, <days> and <temperature> (°C, felt) are plain text.
   line: "<season> <dark_gray>—</dark_gray> <white><weather></white>"
   separator: " <dark_gray>·</dark_gray> "
-  event: "<gold><event></gold> <gray><time></gray>"
   event-open: "<gold><event></gold>"
 
 season:

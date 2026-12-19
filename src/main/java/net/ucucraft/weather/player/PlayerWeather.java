@@ -41,6 +41,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
  */
 public final class PlayerWeather implements Listener {
     /** Cached per-player state. */
+    /** Ticks between two updates of the sun pieces (updateSky), and of each glide between them. */
+    private static final int GLIDE = 2;
+
     static final class State {
         Snapshot snapshot;
         FogChoice fog = FogChoice.NONE;
@@ -130,7 +133,6 @@ public final class PlayerWeather implements Listener {
             s.snapshot = snap;
             s.desired = s.fogOverride != null ? s.fogOverride : service.fog(w, loc, snap, s.shore);
             s.sky = s.skyOverride != null ? s.skyOverride : service.events().sky(p);
-            if (service.fx() != null) celestial(p, s);
             precipitation(p, s, snap, st);
             lightning(p, w, snap, st);
             if (st.effects.enabled()) effects(p, s, snap, st);
@@ -147,6 +149,9 @@ public final class PlayerWeather implements Listener {
         for (Player p : org.bukkit.Bukkit.getOnlinePlayers()) {
             State s = states.get(p.getUniqueId());
             if (s == null || s.snapshot == null) continue;
+            // The sun pieces follow the sun every update, so they glide with it instead of jumping.
+            if (s.sky != null) s.sky = s.skyOverride != null ? s.skyOverride : service.events().sky(p);
+            celestial(p, s);
             FogChoice target = s.desired;
             if (!Objects.equals(s.pending, target.profile())) {
                 s.pending = target.profile();
@@ -181,7 +186,8 @@ public final class PlayerWeather implements Listener {
         var fx = service.fx();
         var look = state.sky;
         boolean pack = fx.hasPack(p);
-        double angle = FxTimeline.sunRadians(p.getWorld().getTime());
+        // Aim where the sun will be when this glide ends, so the pieces keep up with it.
+        double angle = FxTimeline.sunRadians(p.getWorld().getTime() + GLIDE);
         float sx = (float) -Math.sin(angle), sy = (float) Math.cos(angle);
         Location anchor = p.getEyeLocation();
         anchor.setYaw(0);
@@ -225,7 +231,7 @@ public final class PlayerWeather implements Listener {
         if (d == null || !d.isValid() || d.getWorld() != p.getWorld()) {
             remove(d);
             d = fx.displays().model(anchor, model);
-            d.setTeleportDuration(5);
+            d.setTeleportDuration(GLIDE);
             fx.displays().show(d, p);
         } else d.teleport(anchor);
         return d;
@@ -234,7 +240,7 @@ public final class PlayerWeather implements Listener {
     /** Places a 3-block pack sheet at a distance along a sky direction (x up-east, y up), facing the eye. */
     private static void sky(ItemDisplay d, float dx, float dy, float distance, Vector3f offset, float width) {
         var at = new Vector3f(dx * distance, dy * distance, 0).add(offset);
-        Displays.transform(d, at, (float) Math.PI / 2, (float) Math.atan2(-dy, dx), new Vector3f(width / 3, width / 3, 1), 5);
+        Displays.transform(d, at, (float) Math.PI / 2, (float) Math.atan2(-dy, dx), new Vector3f(width / 3, width / 3, 1), GLIDE);
     }
 
     private ItemDisplay remove(ItemDisplay d) {

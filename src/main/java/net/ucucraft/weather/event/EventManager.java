@@ -123,14 +123,15 @@ public final class EventManager implements Listener {
         long now = System.currentTimeMillis();
         if (schedulerEnabled && now >= nextRegional) {
             nextRegional = now + 1000;
-            for (WorldWeather w : service.worlds()) guarded("regional schedules", () -> regional(w, now));
+            for (WorldWeather w : service.worlds()) {
+                guarded("regional schedules", () -> regional(w, now));
+                // Every second, so a sky event starts as its day or night begins.
+                guarded("sky events", () -> maybeCelestial(w, now));
+            }
         }
         if (schedulerEnabled && now >= nextCheck) {
             nextCheck = now + checkInterval;
-            for (WorldWeather w : service.worlds()) {
-                guarded("sky events", () -> maybeCelestial(w, now));
-                guarded("natural events", () -> maybeStart(w, now));
-            }
+            for (WorldWeather w : service.worlds()) guarded("natural events", () -> maybeStart(w, now));
         }
     }
 
