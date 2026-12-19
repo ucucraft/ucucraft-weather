@@ -136,6 +136,10 @@ public final class Gear implements Listener {
                 heat += b.heat();
             }
         }
+        // A country relic helps both ways: warmer in the cold, cooler in the heat.
+        double temper = net.ucucraft.weather.integration.Claims.temper(p);
+        cold += temper;
+        heat -= temper;
         return shift(snap.felt(), low, high, cold, heat);
     }
 

@@ -127,3 +127,10 @@ The season shaders were checked on one Mac (Metal through Vulkan) on a flat test
 - [ ] The Dynmap rectangle matches the affected area
 - [ ] After the event, chunks are restored from backup, including chunks that were unloaded; a broken backup is quarantined
 - [ ] Stopping the server mid-Blight and starting again resumes or restores cleanly
+
+### Relic temper
+
+**Kind:** Needs testing · **Environment:** real client with Countries and a Hearth Ember or Sun Urn in a country shrine
+
+- [ ] In own claims the felt temperature moves up to 6 °C (3 °C at half strength) towards the comfort band in the cold and in the heat, never past it
+- [ ] Outside the claims, or without the relic, nothing changes
