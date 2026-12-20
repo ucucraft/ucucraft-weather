@@ -234,6 +234,14 @@ gear:
   ice-skates: {speed: 2}
   # Held: shelters from rain, snow and sun (outdoor effect rules), and slows a fall.
   umbrella: {glide: true}
+  # Wings from UcucraftItems that fold in the weather that beats them: they won't open, and close in
+  # mid-flight. Conditions: rain snow storm blizzard heat cold day night. Rain, snow, storm, blizzard and
+  # day only count under open sky; heat and cold are felt, so clothing and nearby fire count.
+  wings:
+    wasp_wings: {folds: [rain, snow, storm]}       # wet gossamer clings
+    dusk_wings: {folds: [day]}                     # night wings shrivel in the sun
+    ember_wings: {folds: [cold, snow, blizzard]}   # they ride warm air only
+    rime_wings: {folds: [heat]}                    # they soften and drip
   # Weather events leave items behind. Chances per impact, bomb or strike; aurora per player each minute.
   drops:
     meteoric-iron: 0.35     # each meteor that lands

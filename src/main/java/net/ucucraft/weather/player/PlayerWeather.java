@@ -125,6 +125,7 @@ public final class PlayerWeather implements Listener {
             WorldWeather w = service.of(p.getWorld());
             State s = states.computeIfAbsent(p.getUniqueId(), k -> new State());
             if (w == null) {
+                if (gear != null) gear.forget(p);
                 reset(p, s);
                 continue;
             }
@@ -133,6 +134,7 @@ public final class PlayerWeather implements Listener {
             if (gear != null) {
                 snap = gear.dress(p, snap, st.thresholds);
                 gear.aurora(p, snap);
+                gear.wings(p, snap);
             }
             s.snapshot = snap;
             s.desired = s.fogOverride != null ? s.fogOverride : service.fog(w, loc, snap, s.shore);

@@ -236,3 +236,12 @@ gear:
   drank: "<aqua>You drink and cool down. <gray><sips>/<max> sips left"
   refilled: "<aqua>Waterskin full: <sips> sips"
   empty: "<gray>The waterskin is empty. Right-click water to refill it."
+  wings-fold:
+    rain: "<gray>Rain soaks your wings: they won't spread."
+    snow: "<gray>Snow weighs down your wings: they won't spread."
+    storm: "<gray>The storm beats your wings shut."
+    blizzard: "<gray>The blizzard beats your wings shut."
+    heat: "<gray>Your wings soften in the heat and won't hold."
+    cold: "<gray>The cold air won't lift your wings."
+    day: "<gray>Your wings shrivel in the daylight."
+    night: "<gray>Your wings won't open in the dark."

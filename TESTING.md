@@ -134,3 +134,14 @@ The season shaders were checked on one Mac (Metal through Vulkan) on a flat test
 
 - [ ] In own claims the felt temperature moves up to 6 °C (3 °C at half strength) towards the comfort band in the cold and in the heat, never past it
 - [ ] Outside the claims, or without the relic, nothing changes
+
+### Wings that fold in the weather
+
+**Kind:** Needs testing · **Environment:** real client with Items, survival
+
+- [ ] Wasp Wings won't open in rain or snow under open sky, and close mid-flight when you glide into it; they work under a roof and in clear weather
+- [ ] Dusk Wings won't open in daylight under open sky; they open at night and underground
+- [ ] Ember Wings won't open where it feels cold; a fur coat or a fire nearby can lift the felt temperature enough
+- [ ] Rime Wings won't open where it feels hot
+- [ ] Each fold shows its action bar message; a Hang Glider never folds
+- [ ] Outside weather worlds (the Nether, the End) nothing folds

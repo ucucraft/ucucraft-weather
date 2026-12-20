@@ -36,7 +36,8 @@ import org.bukkit.potion.PotionEffectType;
  * What the season and weather items from UcucraftItems do. Items are known by their id; the plugin
  * draws them and Mobs drops them. Clothing moves the felt temperature toward comfort, instruments add a
  * reading to the season line, boots change footing, the umbrella shelters and glides, the waterskin
- * cools and the almanac opens the weather screen. Without UcucraftItems none of this runs.
+ * cools and the almanac opens the weather screen. Wings fold in the weather that beats them (gear.wings).
+ * Without UcucraftItems none of this runs.
  */
 public final class Gear implements Listener {
     private static final Material[] SNOW = {Material.SNOW, Material.SNOW_BLOCK, Material.POWDER_SNOW};
@@ -189,6 +190,57 @@ public final class Gear implements Listener {
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20, 0, true, false, false));
     }
 
+    // ------------------------------------------------------------------ wings
+
+    /** Conditions that only touch wings under open sky. */
+    private static final java.util.Set<Conditions> SKY =
+        EnumSet.of(Conditions.RAIN, Conditions.SNOW, Conditions.STORM, Conditions.BLIZZARD, Conditions.DAY);
+    /** The weather each player last felt, for wings opened between updates. */
+    private final Map<UUID, Snapshot> felt = new HashMap<>();
+
+    /** Each player update: remember the weather felt, and fold worn wings that it beats mid-flight. */
+    public void wings(Player p, Snapshot snap) {
+        felt.put(p.getUniqueId(), snap);
+        if (!p.isGliding()) return;
+        String why = folds(p, snap);
+        if (why == null) return;
+        p.setGliding(false);
+        net.ucucraft.weather.util.ActionBars.send(plugin, p, Lang.get().plain("gear.wings-fold." + why));
+    }
+
+    /** Outside a weather world nothing folds wings. */
+    public void forget(Player p) {
+        felt.remove(p.getUniqueId());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void open(org.bukkit.event.entity.EntityToggleGlideEvent event) {
+        if (!event.isGliding() || !(event.getEntity() instanceof Player p)) return;
+        Snapshot snap = felt.get(p.getUniqueId());
+        String why = snap == null ? null : folds(p, snap);
+        if (why == null) return;
+        event.setCancelled(true);
+        net.ucucraft.weather.util.ActionBars.send(plugin, p, Lang.get().plain("gear.wings-fold." + why));
+    }
+
+    /** The condition that keeps the wings worn on the chest shut, or null. */
+    String folds(Player p, Snapshot snap) {
+        if (!enabled()) return null;
+        var wings = config().getConfigurationSection("wings");
+        String id = wings == null ? null : worn(p, EquipmentSlot.CHEST);
+        if (id == null) return null;
+        for (String key : wings.getStringList(id + ".folds")) {
+            Conditions c;
+            try {
+                c = Conditions.valueOf(key.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            if (snap.conditions().contains(c) && (snap.exposed() || !SKY.contains(c))) return c.key();
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ instruments
 
     /** Readings for the season line from instruments in either hand, in the order held. */
@@ -288,6 +340,7 @@ public final class Gear implements Listener {
     public void quit(PlayerQuitEvent event) {
         buffs.remove(event.getPlayer().getUniqueId());
         auroraRolls.remove(event.getPlayer().getUniqueId());
+        felt.remove(event.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------ event drops

@@ -140,6 +140,9 @@ With UCUCraft Items installed, its season and weather items work here by id (`ge
 - **Instruments** in either hand add a reading to the season line, and show it even when the line is off: the Thermometer shows the felt temperature, the Weather Vane the wind and the Storm Glass tomorrow's regional outlook.
 - **Footing.** Snowshoes walk on powder snow and give hidden Speed I on snow; Ice Skates Speed II on ice; Hobnail Boots ignore slippery ground (no slippery effects and no sprint slide).
 - **Umbrella** in either hand counts as a roof for the outdoor effect rules (rain, snow, sun) and slows a fall.
+- **Wings** from Items fold in the weather listed for them in `gear.wings`: they won't open, and close
+  in mid-flight. Wasp Wings fold in rain, snow and storms, Dusk Wings in daylight, Ember Wings in the cold,
+  Rime Wings in the heat. Rain, snow, storms and daylight count only under open sky; heat and cold are felt.
 - **Waterskin.** Right-click to drink: 6 °C cooler for 4 minutes and no hunger exhaustion, 4 sips; right-click water to refill.
 - **Food.** Dishes from UCUCraft Farming (`gear.food`): Hot Tea +5 °C for 5 minutes, Coffee +3 for 4, Chili +4 for 2 and Chili Stew +8 for 6 in the cold; Iced Tea −5 and Garden Salad −4 for 5 minutes in the heat. Like clothing, they act only outside the comfort range, and several add up.
 - **Farmer's Almanac.** Right-click opens the weather screen: season, days left, outlook and events.
