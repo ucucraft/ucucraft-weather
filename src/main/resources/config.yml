@@ -233,7 +233,7 @@ gear:
   snowshoes: {speed: 1}
   ice-skates: {speed: 2}
   # Held: shelters from rain, snow and sun (outdoor effect rules), and slows a fall.
-  umbrella: {glide: true}
+  umbrella: {glide: true, fall-speed: 0.15}   # an umbrella in hand brakes a fall to this many blocks per tick
   # Weather events leave items behind. Chances per impact, bomb or strike; aurora per player each minute.
   drops:
     meteoric-iron: 0.35     # each meteor that lands
