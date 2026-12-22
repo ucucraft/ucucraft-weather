@@ -183,11 +183,21 @@ public final class Gear implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void glide(PlayerMoveEvent event) {
-        if (event.getTo().getY() >= event.getFrom().getY()) return;
+        double dy = event.getTo().getY() - event.getFrom().getY();
+        if (dy >= 0) return;
         Player p = event.getPlayer();
-        if (p.getFallDistance() < 1.5f || p.isGliding() || p.isFlying() || !sheltered(p)) return;
+        // Slow falling resets the fall distance, so a glide that has begun goes on while the effect lasts.
+        boolean gliding = p.hasPotionEffect(PotionEffectType.SLOW_FALLING);
+        if ((p.getFallDistance() < 1.5f && !gliding) || p.isGliding() || p.isFlying() || !sheltered(p)) return;
         if (!config().getBoolean("umbrella.glide", true)) return;
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20, 0, true, false, false));
+        // Slow falling only lowers gravity: someone already dropping fast would keep that speed. The umbrella brakes
+        // them down to a parasol's pace (blocks per tick), keeping their drift.
+        double cap = config().getDouble("umbrella.fall-speed", 0.15);
+        if (cap > 0 && dy < -cap) {
+            var to = event.getTo(); var from = event.getFrom();
+            p.setVelocity(new org.bukkit.util.Vector(to.getX() - from.getX(), -cap, to.getZ() - from.getZ()));
+        }
     }
 
     // ------------------------------------------------------------------ wings

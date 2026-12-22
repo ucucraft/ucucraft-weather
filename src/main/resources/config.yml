@@ -233,7 +233,7 @@ gear:
   snowshoes: {speed: 1}
   ice-skates: {speed: 2}
   # Held: shelters from rain, snow and sun (outdoor effect rules), and slows a fall.
-  umbrella: {glide: true}
+  umbrella: {glide: true, fall-speed: 0.15}   # an umbrella in hand brakes a fall to this many blocks per tick
   # Wings from UcucraftItems that fold in the weather that beats them: they won't open, and close in
   # mid-flight. Conditions: rain snow storm blizzard heat cold day night. Rain, snow, storm, blizzard and
   # day only count under open sky; heat and cold are felt, so clothing and nearby fire count.
