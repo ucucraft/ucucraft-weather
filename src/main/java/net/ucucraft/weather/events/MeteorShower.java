@@ -239,21 +239,43 @@ public final class MeteorShower extends ActiveEvent {
     private BlockDisplay head(net.ucucraft.weather.fx.Fx fx, Location anchor, Material block, Vector start, Vector end, float size,
                               int flightTicks, List<Player> viewers, int glow) {
         BlockDisplay d = fx.displays().block(anchor, block.createBlockData());
-        d.setTransformation(new Transformation(new Vector3f((float) start.getX() - size / 2, (float) start.getY() - size / 2,
-            (float) start.getZ() - size / 2), new Quaternionf(), new Vector3f(size), new Quaternionf()));
+        d.setTransformation(centred(start, size, tumble(0)));
         d.setViewRange(12f);
         d.setGlowing(true);
         d.setGlowColorOverride(Color.fromRGB(glow));
         fx.displays().show(d, viewers);
-        Bukkit.getScheduler().runTaskLater(fx.plugin(), () -> {
-            if (!d.isValid()) return;
-            d.setInterpolationDelay(0);
-            d.setInterpolationDuration(flightTicks);
-            float s = size * 0.75f;
-            d.setTransformation(new Transformation(new Vector3f((float) end.getX() - s / 2, (float) end.getY() - s / 2, (float) end.getZ() - s / 2),
-                new Quaternionf().rotateXYZ(2.6f, 1.4f, 0.7f), new Vector3f(s), new Quaternionf()));
-        }, 2);
+        // The client turns a display evenly but moves its corner in a straight line, so one long step would swing
+        // the block off its path. Short steps keep the middle on it.
+        Bukkit.getScheduler().runTaskTimer(fx.plugin(), new java.util.function.Consumer<>() {
+            int flown;
+
+            @Override public void accept(org.bukkit.scheduler.BukkitTask task) {
+                if (!d.isValid() || flown >= flightTicks) {
+                    task.cancel();
+                    return;
+                }
+                int step = Math.min(TUMBLE_STEP, flightTicks - flown);
+                flown += step;
+                double part = flown / (double) flightTicks;
+                d.setInterpolationDelay(0);
+                d.setInterpolationDuration(step);
+                d.setTransformation(centred(start.clone().multiply(1 - part).add(end.clone().multiply(part)),
+                    size * (1 - 0.25f * (float) part), tumble(part)));
+            }
+        }, 2, TUMBLE_STEP);
         return d;
+    }
+
+    private static final int TUMBLE_STEP = 4;
+
+    private static Quaternionf tumble(double part) {
+        return new Quaternionf().rotateXYZ((float) (2.6 * part), (float) (1.4 * part), (float) (0.7 * part));
+    }
+
+    /** A turned block of this size with its middle on the given point. A display turns about its corner. */
+    static Transformation centred(Vector middle, float size, Quaternionf turn) {
+        var corner = turn.transform(new Vector3f(size / 2)).negate().add((float) middle.getX(), (float) middle.getY(), (float) middle.getZ());
+        return new Transformation(corner, turn, new Vector3f(size), new Quaternionf());
     }
 
     /** Sparks and smoke along the path flown since the last update; landed or finished meteors are removed. */
@@ -394,8 +416,8 @@ public final class MeteorShower extends ActiveEvent {
 
     /** Without real rock: a smouldering lump for a minute (a display: no block is placed). */
     private void smoulder(Location at) {
-        BlockDisplay rock = fx().displays().block(at.clone().add(-0.6, -0.4, -0.6), Material.MAGMA_BLOCK.createBlockData());
-        rock.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateXYZ(0.3f, 0.7f, 0.2f), new Vector3f(1.2f), new Quaternionf()));
+        BlockDisplay rock = fx().displays().block(at.clone(), Material.MAGMA_BLOCK.createBlockData());
+        rock.setTransformation(centred(new Vector(0, 0.2, 0), 1.2f, new Quaternionf().rotateXYZ(0.3f, 0.7f, 0.2f)));
         rock.setVisibleByDefault(true);
         remains.add(rock);
         Bukkit.getScheduler().runTaskLater(fx().plugin(), () -> {
@@ -442,7 +464,7 @@ public final class MeteorShower extends ActiveEvent {
         world.spawnParticle(Particle.CLOUD, surface, big ? 160 : 90, 2, 4, 2, 0.08, null, true);
         world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, surface, big ? 60 : 30, 1.5, 3, 1.5, 0.05, null, true);
         world.spawnParticle(Particle.FLASH, surface, 1, 0, 0, 0, 0, Color.WHITE, true);
-        world.spawnParticle(Particle.BUBBLE_COLUMN_UP, at, 120, 2, 2, 2, 0.3, null, true);
+        world.spawnParticle(Particle.BUBBLE_COLUMN_UP, at, 120, 2, 2, 2, 0.3, 1f, true);
         shockwave(surface, big ? 16 : 10);
         quake(surface, big);
         world.playSound(surface, org.bukkit.Sound.BLOCK_FIRE_EXTINGUISH, 4f, 0.5f);
