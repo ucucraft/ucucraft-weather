@@ -163,9 +163,26 @@ The 26.x client takes fog colour and distance, sky colour, sky light and the sun
 - **Resource pack:** built at startup, served on port 8102 next to the items pack (`resource-pack` in config.yml), copied to `UcucraftWeather-Pack.zip`. Players without it get real fog and skies, particles instead of models, and the vanilla `fallback` sounds.
 - **Sounds:** pack sound events (`ucucraft_weather:*`) built from vanilla files. Event sounds come from the event's direction and fade over `range` blocks, so they carry past vanilla's 16 blocks.
 
-## World events and the Enderstone Blight
+## World events, the Nether Rift and the Enderstone Blight
 
-Weather also runs scheduled world events, which used to be the separate UcucraftWorldEvents plugin. The only one so far is the **Enderstone Blight**. It turns a patch of wilderness far from claims into Enderstone with the five Enderstone ores from UcucraftItems, then restores the chunks from a backup when it ends. It needs Countries, for the claims, and is off by default. Its files live in `plugins/UcucraftWeather/world-events/`: `config.yml` holds the events, their schedules and the Blight settings, `lang/en.yml` and `lang/uk.yml` the text, and `blight/` the chunk backups.
+Weather also runs scheduled world events, which used to be the separate UcucraftWorldEvents plugin: the **Nether Rift** and the **Enderstone Blight**.
+
+### Nether Rift
+
+Players cannot open the Nether themselves. Lighting an obsidian frame does nothing but put out a line (`event.rift.portal-blocked`), portals that were already in the world carry no one, and mobs and items do not travel through portals at all. Instead the **Nether Rift** opens every 3 hours, give or take 30 minutes, for 20 minutes:
+
+- It builds an obsidian portal on dry, nearly flat ground 400 to 3,000 blocks from the world spawn, at least 4 chunks from any Countries claim, in chunks that are already generated. Its other end is near the matching Nether position (overworld ÷ 8). It stands on solid ground with headroom when there is some, and otherwise in a chamber carved at y 70. Lava around that end is turned to obsidian. Neither end goes where it would cut through a chest or other block entity.
+- Its coordinates are broadcast when it opens, and players who join while it is open are told. A column of particles stands over the overworld end, and the map shows it like other events. Set `hint-radius` to give only a point within that many blocks.
+- Walking into either end takes you to just in front of the other end. Players cannot break, build in, flood or blow up either end.
+- A boss bar counts down for everyone in the Nether and within 48 blocks of the overworld end. Players in the Nether are also warned 5 minutes, 1 minute, 30 seconds and 10 seconds before it closes, with the coordinates of the way back, and get a title for the last minute.
+- When it closes, everyone still in the Nether dies ("was left behind in the Nether"), and the names are broadcast. A player who logged out in the Nether dies when they next log in while no rift is open. Creative and spectator players and holders of `ucucraft.worldevents.rift.bypass` are spared. While no rift is open, a respawn anchor in the Nether sends you to the world spawn instead.
+- A restart or `/worldevent reload` while it is open brings players in the Nether back to the overworld end instead (`rescue-on-restart`). Then both ends are put back as they were. The replaced blocks are kept in `world-events/rift.yml`, so a crash is cleaned up on the next start.
+
+The portal ban holds as long as a `nether-rift` entry exists in `world-events/config.yml`, even with `enabled: false`; set `ban-player-portals: false` to give portals back. A server whose config predates the rift gets the entry added on its next start. To turn the rift off, set `enabled: false` instead of deleting the entry, because a deleted one is added again. Change how often it opens with `/worldevent time nether-rift …`, and open one now with `/worldevent start nether-rift [duration]`.
+
+### Enderstone Blight
+
+The **Enderstone Blight** It turns a patch of wilderness far from claims into Enderstone with the five Enderstone ores from UcucraftItems, then restores the chunks from a backup when it ends. It needs Countries, for the claims, and is off by default. World event files live in `plugins/UcucraftWeather/world-events/`: `config.yml` holds the events, their schedules and settings, `lang/en.yml` and `lang/uk.yml` the text, `blight/` the Blight's chunk backups and `rift.yml` the blocks under an open rift.
 
 **Moving from the old plugin:** remove `UcucraftWorldEvents.jar` from `plugins/`. On the next start Weather copies the old `plugins/UcucraftWorldEvents/` folder, Blight backups included, to `world-events/`; the old folder can then be deleted. While the old jar is still installed, Weather leaves world events to it and logs a warning.
 
@@ -183,7 +200,7 @@ Weather also runs scheduled world events, which used to be the separate Ucucraft
 | `/worldevent time <event> jitter none\|uniform\|normal <before> <after>` | Move each run by a random amount, up to `before` earlier and `after` later |
 | `/worldevent reload` | Reload `world-events/config.yml` and its language file |
 
-Starts, ends and Blight progress are broadcast in chat under the `[Events]` prefix in dark purple (`[Події]`), and players who join during an event get a notice. A running Blight near a player also shows in the season line, and on Dynmap as a pulsing rectangle. `messages.language` in `world-events/config.yml` picks the language. Schedules use real-world time in `core.timezone`.
+Starts, ends, the rift's location and Blight progress are broadcast in chat under the `[Events]` prefix in dark purple (`[Події]`), and players who join during an event get a notice. A running Blight near a player also shows in the season line, and on Dynmap as a pulsing rectangle. `messages.language` in `world-events/config.yml` picks the language. Schedules use real-world time in `core.timezone`.
 
 [Event implementations](src/main/java/net/ucucraft/weather/worldevents/events)
 
@@ -217,6 +234,7 @@ Starts, ends and Blight progress are broadcast in chat under the `[Events]` pref
 | `ucucraft.weather.admin` | op | Every other `/climate` command |
 | `ucucraft.worldevents.admin` | op | Every `/worldevent` command (parent of the nodes below) |
 | `ucucraft.worldevents.admin.<subcommand>` | op | One subcommand: `list`, `info`, `start`, `stop`, `schedule`, `cancel`, `time`, `reload` |
+| `ucucraft.worldevents.rift.bypass` | nobody | Not killed when the Nether Rift closes or on logging in to a closed Nether. Not granted to operators |
 
 ## Messages
 
@@ -224,7 +242,7 @@ Player text is in `lang/en.yml` and `lang/uk.yml` (`language:` in config.yml): c
 
 | Where | What |
 |---|---|
-| Action bar | The season line: `Season — weather`, then the name of any event where you stand, without a countdown (weather events and [world events](#world-events-and-the-enderstone-blight) such as the Blight). Set the text with `hud.line`, `hud.event-open` and `hud.separator`; `<day>`, `<days>` and `<temperature>` are also available. It waits while another UCUCraft plugin's action bar message shows (`ucucraft-actionbar` player metadata) and while the debug HUD is on. `hud:` in config.yml turns it off server-wide, sets the default for new players, the refresh interval and the season colours. Event lines (entering, leaving a heat wave or cold snap, being kept awake) also use the action bar and hold it for 3 seconds. |
+| Action bar | The season line: `Season — weather`, then the name of any event where you stand, without a countdown (weather events and [world events](#world-events-the-nether-rift-and-the-enderstone-blight) such as the Blight and the rift). Set the text with `hud.line`, `hud.event-open` and `hud.separator`; `<day>`, `<days>` and `<temperature>` are also available. It waits while another UCUCraft plugin's action bar message shows (`ucucraft-actionbar` player metadata) and while the debug HUD is on. `hud:` in config.yml turns it off server-wide, sets the default for new players, the refresh interval and the season colours. Event lines (entering, leaving a heat wave or cold snap, being kept awake) also use the action bar and hold it for 3 seconds. |
 | Title | A new season: `season.title.*` and `season.subtitle.*` (one subtitle per season), with a chat line (`season.chat`). `announce-seasons: false` turns both off. |
 | Menu | `/climate` opens the Countries overlay when Countries and its pack are present, else a Paper dialog. |
 | Chat | Command replies and `/climate info`. |
@@ -247,7 +265,7 @@ PlaceholderAPI id `climate` (the command's name), for the player's own location:
 | `events.yml` | Scheduler and every event's settings and sounds (event text is in `lang/`) |
 | `lang/en.yml`, `lang/uk.yml` | Every player-facing line and name |
 | `data.yml` | Written by the plugin: calendar offset, volcanoes, event cooldowns |
-| `world-events/` | World events: `config.yml`, `lang/`, Blight backups in `blight/` |
+| `world-events/` | World events: `config.yml`, `lang/`, Blight backups in `blight/`, the blocks under an open rift in `rift.yml` |
 
 Durations are written like `90s`, `30m` or `1h30m`. Particles, sounds and effects use their Minecraft names.
 

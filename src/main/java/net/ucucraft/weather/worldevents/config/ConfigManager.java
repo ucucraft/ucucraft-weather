@@ -41,11 +41,42 @@ public final class ConfigManager {
         }
         YamlConfiguration loaded = YamlConfiguration.loadConfiguration(file);
         try (InputStream in = plugin.getResource(RESOURCE)) {
-            if (in != null) loaded.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+            if (in != null) {
+                YamlConfiguration bundled = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+                loaded.setDefaults(bundled);
+                addNewEvents(loaded, bundled);
+            }
         } catch (IOException ignored) {
             // The bundled defaults are optional.
         }
         config = loaded;
+    }
+
+    /**
+     * Copies event entries the bundled file has and the server's lacks, such as an event type added
+     * in a newer build. Entries already there, edited or not, are left alone; to turn a new event off,
+     * set its {@code enabled} to false rather than deleting it, or it comes back on the next start.
+     */
+    private void addNewEvents(YamlConfiguration loaded, YamlConfiguration bundled) {
+        ConfigurationSection theirs = bundled.getConfigurationSection("events");
+        if (theirs == null || !loaded.isConfigurationSection("events")) return;
+        boolean added = false;
+        for (String id : theirs.getKeys(false)) {
+            if (loaded.isSet("events." + id) || !theirs.isConfigurationSection(id)) continue;
+            ConfigurationSection source = theirs.getConfigurationSection(id);
+            for (String key : source.getKeys(true)) {
+                if (!source.isConfigurationSection(key)) loaded.set("events." + id + "." + key, source.get(key));
+            }
+            plugin.getLogger().info("Added the new world event '" + id + "' to " + file + ".");
+            added = true;
+        }
+        if (added) {
+            try {
+                loaded.save(file);
+            } catch (IOException e) {
+                plugin.getLogger().warning("Could not save " + file + ": " + e.getMessage());
+            }
+        }
     }
 
     public void save() {

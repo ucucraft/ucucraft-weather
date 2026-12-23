@@ -66,7 +66,23 @@ public enum Msg {
     BLIGHT_RESTORING("event.blight.restoring"),
     BLIGHT_RESTORED("event.blight.restored"),
     BLIGHT_RECOVERED("event.blight.recovered"),
-    BLIGHT_BLOCKS_LOST_WARNING("event.blight.blocks-lost-warning");
+    BLIGHT_BLOCKS_LOST_WARNING("event.blight.blocks-lost-warning"),
+
+    RIFT_NO_NETHER("event.rift.no-nether"),
+    RIFT_NO_SPOT("event.rift.no-spot"),
+    RIFT_OPENED("event.rift.opened"),
+    RIFT_OPENED_NEAR("event.rift.opened-near"),
+    RIFT_LOCATION("event.rift.location"),
+    RIFT_LOCATION_NEAR("event.rift.location-near"),
+    RIFT_BOSSBAR("event.rift.bossbar"),
+    RIFT_WARNING("event.rift.warning"),
+    RIFT_WARNING_TITLE("event.rift.warning-title"),
+    RIFT_WARNING_SUBTITLE("event.rift.warning-subtitle"),
+    RIFT_LOST("event.rift.lost"),
+    RIFT_CLOSED_AWAY("event.rift.closed-away"),
+    RIFT_DEATH("event.rift.death"),
+    RIFT_RESCUED("event.rift.rescued"),
+    RIFT_PORTAL_BLOCKED("event.rift.portal-blocked");
 
     private final String path;
 

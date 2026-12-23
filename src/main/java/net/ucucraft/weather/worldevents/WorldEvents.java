@@ -23,6 +23,9 @@ import net.ucucraft.weather.worldevents.event.WorldEventRegistry;
 import net.ucucraft.weather.worldevents.events.endstone.BlightService;
 import net.ucucraft.weather.worldevents.events.endstone.BlightSettings;
 import net.ucucraft.weather.worldevents.events.endstone.EndstoneBlightEvent;
+import net.ucucraft.weather.worldevents.events.rift.NetherRiftEvent;
+import net.ucucraft.weather.worldevents.events.rift.RiftService;
+import net.ucucraft.weather.worldevents.events.rift.RiftSettings;
 import net.ucucraft.weather.worldevents.lang.LangManager;
 import net.ucucraft.weather.worldevents.schedule.EventSchedule;
 import net.ucucraft.weather.worldevents.schedule.EventScheduler;
@@ -53,6 +56,7 @@ public final class WorldEvents implements Listener {
     private EventScheduler scheduler;
     private BukkitTask task;
     private BlightService blightService;
+    private RiftService riftService;
     private final JavaPlugin host;
     private final java.io.File folder;
 
@@ -79,6 +83,7 @@ public final class WorldEvents implements Listener {
         lang.reload(configManager.language(), configManager.prefixEnabled());
 
         blightService = new BlightService(host, folder, lang, random);
+        riftService = new RiftService(host, folder, lang, random);
 
         getServer().getPluginManager().registerEvents(this, host);
         registerEventTypes();
@@ -88,6 +93,7 @@ public final class WorldEvents implements Listener {
                 .register(WorldEventsCommand.build(this), "UCUCraft world events", List.of("wevent")));
 
         getServer().getScheduler().runTaskLater(host, () -> blightService.recover(blightBackupDirectories()), 1L);
+        getServer().getScheduler().runTaskLater(host, riftService::recover, 1L);
         return true;
     }
 
@@ -133,6 +139,9 @@ public final class WorldEvents implements Listener {
         if (manager != null) {
             manager.unload(StopReason.SHUTDOWN);
         }
+        if (riftService != null) {
+            riftService.shutdown();
+        }
         if (blightService != null) {
             blightService.drainOnDisable(20_000L);
         }
@@ -142,6 +151,8 @@ public final class WorldEvents implements Listener {
     private void registerEventTypes() {
         registry.register("endstone-blight", (id, context, config) ->
                 new EndstoneBlightEvent(id, context, config, blightService));
+        registry.register("nether-rift", (id, context, config) ->
+                new NetherRiftEvent(id, context, config, riftService));
     }
 
     /** Every {@code endstone-blight} event's configured backup directory, so recovery on startup
@@ -175,7 +186,19 @@ public final class WorldEvents implements Listener {
         load();
     }
 
+    /** The first {@code nether-rift} entry's settings, enabled or not: its portal ban holds either way. */
+    private RiftSettings riftRules() {
+        for (String id : configManager.eventIds()) {
+            ConfigurationSection section = configManager.event(id);
+            if (section != null && section.getString("type", id).equalsIgnoreCase("nether-rift")) {
+                return RiftSettings.parse(section.getConfigurationSection("settings"));
+            }
+        }
+        return null;
+    }
+
     private void load() {
+        riftService.configure(riftRules());
         ZoneId zone = configManager.zone();
         manager = new WorldEventManager(registry, configManager, new WorldEventContext(host, lang, random, zone));
         scheduler = new EventScheduler(manager);

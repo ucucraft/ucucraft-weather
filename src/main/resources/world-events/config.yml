@@ -128,3 +128,34 @@ events:
         clear-effects: true
         clear-delay: 1s
         restore-delay: 2s
+
+  # A Nether portal that opens somewhere in the wilderness for a while, with its other end in the
+  # Nether. With ban-player-portals, players cannot light or use portals of their own, so this is
+  # the only way in and out; whoever is still in the Nether when it closes dies (kill-on-close).
+  # The ban applies while this entry exists, even with enabled: false.
+  nether-rift:
+    enabled: true
+    display-name: 'Nether Rift'
+    duration: 20m
+    announce: true
+    schedule:
+      type: PERIODIC
+      interval: 3h
+      jitter:
+        distribution: UNIFORM
+        before: 30m
+        after: 30m
+    settings:
+      world: ''                    # the overworld; empty = the first normal world
+      nether: ''                   # empty = the first Nether world
+      ban-player-portals: true
+      min-distance: 400            # blocks from the world spawn
+      max-distance: 3000
+      attempts: 48                 # random spots tried before giving up
+      claim-margin-chunks: 4       # stay this far from Countries claims
+      hint-radius: 0               # 0 = announce the exact spot; otherwise a point within this many blocks
+      kill-on-close: true
+      rescue-on-restart: true      # a restart or reload brings players back instead of killing them
+      bossbar-radius: 48           # also show the countdown this close to the overworld portal
+      warnings: [300, 60, 30, 10]  # seconds before closing; players in the Nether are told
+      beam: true                   # a column of particles over the overworld portal

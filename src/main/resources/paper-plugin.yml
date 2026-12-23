@@ -73,3 +73,6 @@ permissions:
   ucucraft.worldevents.admin.reload:
     description: /worldevent reload.
     default: op
+  ucucraft.worldevents.rift.bypass:
+    description: Not killed when the Nether Rift closes with you in the Nether.
+    default: false

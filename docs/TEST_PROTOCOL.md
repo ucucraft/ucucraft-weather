@@ -234,6 +234,18 @@ For each event: start with `/climate event start <key>` (forced, at your positio
 | 13.3 | Break a config value (e.g. `particle: NOT_A_PARTICLE`), reload. | A warning naming the key; a safe default is used; the plugin keeps running. | |
 | 13.4 | Remove a world from `worlds`, reload. | Weather stops there; players get their normal weather back. | |
 
+## 13b. Nether Rift
+
+| # | Steps | Expected | ✓ |
+|---|---|---|---|
+| 13b.1 | Build an obsidian frame and light it with flint and steel; stand in a portal that was in the world before. | No portal forms; one line says portals do not light; the old portal carries no one. Items thrown into it stay. | |
+| 13b.2 | `/worldevent start nether-rift 3m`. | Chat gives the rift's coordinates; a particle column stands over it on dry land, away from claims. `world-events/rift.yml` exists. | |
+| 13b.3 | Walk into the portal, then into the Nether end. | You arrive two blocks in front of the other end each time. A boss bar counts down in the Nether and near the overworld end, and goes away 48 blocks off. | |
+| 13b.4 | Break, build in, pour lava into and blow up either end. | Nothing changes. | |
+| 13b.5 | Stay in the Nether until it closes. | Warnings at 1 minute (with a title), 30 and 10 seconds name the way back. At the close you die "left behind in the Nether" and the names are broadcast. Both ends are as they were before; `rift.yml` is gone. | |
+| 13b.6 | Log out in the Nether while a rift is open and log back in after it closed. A respawn anchor in the Nether, then die. | You die a second after logging in. You respawn at the world spawn and the anchor keeps its charges. | |
+| 13b.7 | Open a rift with a player in the Nether, then `stop`, and start the server again. Open one more and kill the server process. | The player is pulled back to the overworld end before the stop; after either start both ends are restored ("Closed a Nether rift left open…" after the crash). | |
+
 ## Additional weather checks
 
 | Case | Steps and expected result |
