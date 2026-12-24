@@ -6,8 +6,17 @@ import java.util.Locale;
 public enum Belt {
     POLAR, SUBARCTIC, BOREAL, COOL_TEMPERATE, TEMPERATE, WARM_TEMPERATE, SUBTROPICAL, TROPICAL;
 
+    private static final java.util.Map<String, Belt> BY_KEY = new java.util.HashMap<>();
+
+    static {
+        for (Belt belt : values()) BY_KEY.put(belt.key, belt);
+    }
+
+    /** Computed once: the atmosphere reads belts many times a tick. */
+    private final String key = name().toLowerCase(Locale.ROOT);
+
     public String key() {
-        return name().toLowerCase(Locale.ROOT);
+        return key;
     }
 
     public String displayName() {
@@ -15,6 +24,9 @@ public enum Belt {
     }
 
     public static Belt fromKey(String key) {
+        if (key == null) return null;
+        Belt known = BY_KEY.get(key);
+        if (known != null) return known;
         try {
             return key == null ? null : valueOf(key.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {

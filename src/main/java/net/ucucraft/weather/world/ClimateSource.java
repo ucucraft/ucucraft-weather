@@ -77,8 +77,22 @@ public final class ClimateSource {
     /** For the atmosphere: map answers anywhere, fallback belt elsewhere; never loads chunks. */
     public Atmosphere.Probe probe(World world) {
         return new Atmosphere.Probe() {
+            // Belt and region are asked one after the other for the same point; read the map once.
+            // One immutable holder, so a reader on another thread never pairs a point with another's column.
+            private record Memo(int x, int z, Local local) {
+            }
+
+            private volatile Memo last = new Memo(Integer.MIN_VALUE, Integer.MIN_VALUE, null);
+
             private Local column(double x, double z) {
-                return map == null ? null : map.column(world, (int) Math.floor(x), (int) Math.floor(z));
+                if (map == null) return null;
+                int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
+                Memo memo = last;
+                if (memo.x() != ix || memo.z() != iz) {
+                    memo = new Memo(ix, iz, map.column(world, ix, iz));
+                    last = memo;
+                }
+                return memo.local();
             }
 
             @Override
