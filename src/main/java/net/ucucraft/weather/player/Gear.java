@@ -356,6 +356,9 @@ public final class Gear implements Listener {
     // ------------------------------------------------------------------ event drops
 
     private final Map<UUID, Long> auroraRolls = new HashMap<>();
+    /** The chances config.yml ships with, for a config written before gear.drops existed. */
+    private static final Map<String, Double> DROPS = Map.of("meteoric-iron", .35, "pumice", .25, "obsidian-glass", .08,
+        "fulgurite", .6, "aurora-shard", .04);
 
     /** An item left behind by a weather event; gear.drops.<key> is the chance. Safe to call without Items. */
     public static void eventDrop(String key, String item, org.bukkit.Location at) {
@@ -365,11 +368,12 @@ public final class Gear implements Listener {
 
     void drop(String key, String item, org.bukkit.Location at) {
         if (at == null || at.getWorld() == null || !enabled()) return;
-        if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() >= config().getDouble("drops." + key, 0)) return;
+        if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() >= config().getDouble("drops." + key, DROPS.getOrDefault(key, 0.0))) return;
         try {
             var items = Bukkit.getServicesManager().load(net.ucucraft.items.api.ItemsApi.class);
             ItemStack stack = items == null ? null : items.create(item, 1);
-            if (stack != null) at.getWorld().dropItemNaturally(at, stack);
+            // Invulnerable, or the bolt, its fire or the lava that made the find would burn it at once.
+            if (stack != null) at.getWorld().dropItemNaturally(at, stack, i -> i.setInvulnerable(true));
         } catch (NoClassDefFoundError ignored) {
             // UcucraftItems went away.
         }

@@ -105,6 +105,7 @@ ui:
     slippery-tip: "Надворі біг відносить далі. Присідайте, щоб не послизнутися."
     outdoors: "<conditions> надворі"
     under-cover: "<conditions> під укриттям"
+    felt-below: "<conditions>, <degrees> °C і нижче"
     wind: "Вітер надворі"
     wind-tip: "Попутний вітер пришвидшує, зустрічний — сповільнює."
 

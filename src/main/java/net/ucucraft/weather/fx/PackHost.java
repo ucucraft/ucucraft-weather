@@ -184,6 +184,9 @@ public final class PackHost implements Listener {
         String h = virtualHost.getHostString();
         int nul = h.indexOf('\0');
         if (nul >= 0) h = h.substring(0, nul);
+        // Minecraft 26.4 adds "?_o=..." to an address it looked up itself.
+        int query = h.indexOf('?');
+        if (query >= 0) h = h.substring(0, query);
         while (h.endsWith(".")) h = h.substring(0, h.length() - 1);
         if (h.isEmpty() || !h.matches("[A-Za-z0-9.:\\-\\[\\]]+")) return null;
         return h.contains(":") && !h.startsWith("[") ? "[" + h + "]" : h;

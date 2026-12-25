@@ -154,7 +154,7 @@ public final class Atmosphere {
         int spawned = 0;
         for (SystemType type : types) {
             double target = type.maxCount() * season.system(type.key());
-            long alive = systems.stream().filter(s -> s.type == type).count();
+            long alive = systems.stream().filter(s -> s.type.key().equals(type.key())).count();
             int want = (int) Math.floor(target) + (random.nextDouble() < target - Math.floor(target) ? 1 : 0);
             for (long n = alive; n < want; n++) {
                 WeatherSystem s = trySpawn(type, swing, random);

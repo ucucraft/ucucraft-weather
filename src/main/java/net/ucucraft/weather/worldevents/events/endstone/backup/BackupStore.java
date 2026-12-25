@@ -112,7 +112,7 @@ public final class BackupStore {
     /** Never delete a backup that failed to apply cleanly: move the whole run dir aside instead. */
     public void quarantine(String runId) {
         File dir = runDir(runId);
-        File target = new File(root, runId + ".broken");
+        File target = brokenDir(runId);
         try {
             if (target.exists()) {
                 deleteRecursively(target);
@@ -121,6 +121,10 @@ public final class BackupStore {
         } catch (IOException e) {
             logger.warning("Failed to quarantine blight run '" + runId + "': " + e.getMessage());
         }
+    }
+
+    public File brokenDir(String runId) {
+        return new File(root, runId + ".broken");
     }
 
     private void deleteRecursively(File file) {

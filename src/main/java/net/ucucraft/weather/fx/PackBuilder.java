@@ -17,7 +17,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Builds the weather resource pack in memory: the eclipse moon and corona, the blood moon, item
- * models for display-entity effects (aurora curtains, tsunami wave, eruption plume and lava jet),
+ * models for display-entity effects (aurora curtains, tsunami wave, eruption plume and lava jet, tornado funnel),
  * sound events, and the season shaders that repaint grass and leaves (see {@link SeasonClock}). Textures are drawn here, so the pack needs no art files and is rebuilt on every
  * start. Sun and moon pieces are square, like vanilla's.
  */
@@ -30,7 +30,7 @@ public final class PackBuilder {
 
     /** Item models the plugin puts on display entities. */
     public static final String AURORA_GREEN = "aurora_green", AURORA_VIOLET = "aurora_violet", WAVE = "wave",
-        PLUME = "plume", LAVA_JET = "lava_jet", ECLIPSE = "eclipse_corona", ECLIPSE_MOON = "eclipse_moon",
+        PLUME = "plume", FUNNEL = "funnel", LAVA_JET = "lava_jet", ECLIPSE = "eclipse_corona", ECLIPSE_MOON = "eclipse_moon",
         BLOOD_MOON = "blood_moon";
 
     /*
@@ -123,9 +123,11 @@ public final class PackBuilder {
         texture(out, "wave", water(32, 16), 3);
         texture(out, "foam", foam(32, 8), 3);
         texture(out, "plume", plume(64, 8), 6);
+        texture(out, "funnel", funnel(64, 12), 2);
         texture(out, "lava", lava(16, 16), 2);
 
         sheet(out, PLUME, "plume");
+        sheet(out, FUNNEL, "funnel");
         model(out, LAVA_JET, lavaJet());
         model(out, WAVE, wave());
         json(out, "assets/" + NS + "/sounds.json", Sounds.json());
@@ -477,6 +479,26 @@ public final class PackBuilder {
                     double lit = Math.pow(Math.max(0, v - 0.55) / 0.45, 2) * (0.6 + 0.4 * n);
                     int base = clamp(46 + 60 * n);
                     img.setRGB(x, f * s + y, argb(clamp(240 * a), clamp(base + 190 * lit), clamp(base * 0.92 + 80 * lit), clamp(base * 0.85)));
+                }
+        }
+        return img;
+    }
+
+    /** One slice of a tornado: dark streaks racing sideways, soft at the sides and where slices overlap. */
+    static BufferedImage funnel(int s, int frames) {
+        var img = new BufferedImage(s, s * frames, BufferedImage.TYPE_INT_ARGB);
+        var noise = new Noise(23);
+        for (int f = 0; f < frames; f++) {
+            double t = f / (double) frames;
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++) {
+                    double u = x / (double) s, v = y / (double) s, side = Math.abs(2 * u - 1), end = Math.abs(2 * v - 1);
+                    // Seen from outside, the streaks bunch up toward the edges like on a turning cylinder.
+                    double around = Math.asin(Math.clamp(2 * u - 1, -1, 1)) / Math.PI;
+                    double n = noise.periodic(around * 4 + v * 4 + t * 4, v * 8, 4) * 0.6 + noise.periodic(around * 8 + v * 8 + t * 8, v * 16, 8) * 0.4;
+                    double a = Math.clamp((1 - side) * 4 + (n - 0.5) * 1.4, 0, 1) * Math.clamp((1 - end) * 1.7, 0, 1) * (0.72 + 0.28 * n);
+                    int base = clamp((52 + 78 * n) * (1 - 0.35 * side * side));
+                    img.setRGB(x, f * s + y, argb(clamp(250 * a), base, clamp(base * 1.02), clamp(base * 1.08)));
                 }
         }
         return img;

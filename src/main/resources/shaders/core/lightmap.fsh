@@ -4,8 +4,8 @@
 // UCUCraft Weather: vanilla's lightmap, plus the season for terrain.vsh.
 //
 // The season comes in as the night vision colour, which the fx_season timeline sets to
-// #5A<code>A5 (code 0..47, see FxTimeline.seasonColour). That marked colour is never shown: night
-// vision uses vanilla's grey instead. The code goes out in the two low bits of each channel of every
+// #95..#98 per channel, two bits of the code each (code 0..47, see FxTimeline.seasonColour). That is
+// next to vanilla's #999999, so it looks right without this pack too; here night vision uses vanilla's grey. The code goes out in the two low bits of each channel of every
 // texel, at most 3/255 darker than vanilla. Without the mark the code is 63: no season, vanilla tints.
 
 layout(std140) uniform LightmapInfo {
@@ -43,9 +43,9 @@ float parabolicMixFactor(float level) {
 }
 
 int seasonCode() {
-    vec3 c = lightmapInfo.NightVisionColor * 255.0;
-    if (abs(c.r - 90.0) < 0.5 && abs(c.b - 165.0) < 0.5 && c.g < 47.5) return int(c.g + 0.5);
-    return 63;
+    ivec3 c = ivec3(floor(lightmapInfo.NightVisionColor * 255.0 + 0.5)) - 149;
+    if (any(lessThan(c, ivec3(0))) || any(greaterThan(c, ivec3(3))) || c.b == 3) return 63;
+    return c.r + 4 * c.g + 16 * c.b;
 }
 
 void main() {

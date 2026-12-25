@@ -132,8 +132,8 @@ fog:
     pale:      {color: "#B4B8B0", distance: [10, 110], sky: "#A4A9A0", clouds: "#B0B4AC"}
     swamp:     {color: "#7C8A68", distance: [14, 140], sky: "#8E9A7E", light: "#C8E0A0"}
     storm:     {color: "#5C646D", distance: [28, 200], sky: "#4C545D", clouds: "#5A626B", darkness: 0.3}
-    ash:       {color: "#3A302B", distance: [7, 70], sky: "#3D2C25", clouds: "#3A2E2A", light: "#FF9A5A", darkness: 0.5,
-                particle: {particle: ASH, count: 60, spread: 10, height: 6}}
+    ash:       {color: "#3A302B", distance: [90, 480], sky: "#3D2C25", clouds: "#3A2E2A", light: "#FF9A5A", darkness: 0.5,
+                particle: {particle: ASH, count: 110, spread: 10, height: 6}}
     sand:      {color: "#C99A55", distance: [6, 72], sky: "#C8A06A", clouds: "#D8B07A", light: "#FFD9A0", darkness: 0.2,
                 particle: {particle: DUST, color: "#D9B26F", size: 1.5, count: 40, spread: 9, height: 3}}
     haze:      {color: "#E8D9B8", distance: [60, 260], sky: "#D8CCB0"}
@@ -253,6 +253,10 @@ gear:
 # Buffs and debuffs. Rules apply while every listed condition holds:
 #   clear cloudy rain snow storm blizzard fog windy slippery heat cold day night
 # exposed: true = only under open sky, false = only under a roof, omitted = both.
+# felt-below: -20 = only while it feels that cold or colder.
+# freeze-ticks: frost added every 10 ticks. Minecraft thaws 20 in that time, so only more than 20 builds up;
+# at 140 the player is frozen and slowly loses health (never in leather armor).
+# exhaustion: added every 10 ticks; 4 cost one food point.
 # Cold and heat use the felt temperature, which counts shelter and nearby fire.
 # Potion effects are refreshed while the rule holds and fade a few seconds after.
 effects:
@@ -273,10 +277,12 @@ effects:
       freeze-ticks: 40
     - when: [cold]
       effects: [{type: mining_fatigue, amplifier: 0}]
-      freeze-ticks: 15
+    - when: [cold]
+      felt-below: -20
+      freeze-ticks: 22
     - when: [heat]
       exposed: true
-      exhaustion: 0.4
+      exhaustion: 0.04
       effects: [{type: hunger, amplifier: 0}]
     # Example of a buff: a calm, clear day outdoors.
     # - when: [clear, day]

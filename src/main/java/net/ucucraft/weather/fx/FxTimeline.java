@@ -125,9 +125,13 @@ public final class FxTimeline {
         return c * 1000L + 500;
     }
 
-    /** The marked night vision colour for a season code; lightmap.fsh in the pack decodes it. */
+    /**
+     * The marked night vision colour for a season code; lightmap.fsh in the pack decodes it. Each
+     * channel is 0x95 plus two bits of the code, at most 4/255 off vanilla's #999999, so players
+     * without the pack see normal night vision.
+     */
     public static String seasonColour(int code) {
-        return String.format(Locale.ROOT, "#5a%02xa5", code);
+        return String.format(Locale.ROOT, "#%02x%02x%02x", 0x95 + (code & 3), 0x95 + (code >> 2 & 3), 0x95 + (code >> 4 & 3));
     }
 
     /** Equivalent time inside a look, preserving the local day and vanilla lunar phase. */

@@ -60,6 +60,7 @@ command:
   unknown-event: '<red>Невідома подія: <white><id></white></red>'
   invalid-duration: '<red>Некоректна тривалість: <white><input></white></red> <gray>(напр. 30s, 20m, 6h, 1h30m)</gray>'
   invalid-time: '<red>Некоректний час: <white><input></white></red> <gray>(напр. 12:00)</gray>'
+  invalid-range: '<red><white><max></white> коротше за <white><min></white></red> <gray>(спершу менший проміжок: 1h 3h)</gray>'
 
   list:
     header: '<aqua>Глобальні події</aqua> <gray>(<count>)</gray>'

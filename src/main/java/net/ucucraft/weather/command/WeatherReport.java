@@ -39,7 +39,7 @@ record WeatherReport(String region, String season, int day, int days, String hea
             : lang.name("fog", fog.profile()) + " · " + percent(fog.density());
         List<String> effects = List.of();
         if (settings.effects.enabled() && p.getGameMode() != GameMode.CREATIVE && p.getGameMode() != GameMode.SPECTATOR)
-            effects = settings.effects.rules().stream().filter(r -> r.matches(snap.conditions(), snap.exposed()))
+            effects = settings.effects.rules().stream().filter(r -> r.matches(snap.conditions(), snap.exposed(), snap.felt()))
                 .map(WeatherReport::effects).filter(name -> !name.isBlank()).toList();
         var active = service.events().active(w.world).stream().filter(e -> e.covers(loc))
             .map(e -> lang.name("event", e.key()) + " (" + Durations.format(e.remainingTicks() * 50) + ")").toList();
@@ -113,6 +113,8 @@ record WeatherReport(String region, String season, int day, int days, String hea
             for (var rule : settings.effects.rules()) {
                 String when = names("condition", rule.when().stream().map(Conditions::key).toList());
                 if (rule.exposed() != null) when = lang.text(rule.exposed() ? "ui.guide.outdoors" : "ui.guide.under-cover", "conditions", when);
+                if (rule.feltBelow() < Double.POSITIVE_INFINITY)
+                    when = lang.text("ui.guide.felt-below", "conditions", when, "degrees", String.format(java.util.Locale.ROOT, "%.0f", rule.feltBelow()));
                 rows.add(new Entry(when, effects(rule)));
             }
             if (settings.effects.windSpeed().enabled()) rows.add(new Entry(lang.text("ui.guide.wind"), lang.text("ui.guide.wind-tip")));

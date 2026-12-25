@@ -76,7 +76,8 @@ events:
       buff-natural: true
 
   volcanic_eruption:
-    fog: {profile: ash, density: 0.95}
+    # Light enough to see the plume and the lava jet from about 200 blocks away.
+    fog: {profile: ash, density: 0.5}
     enabled: true
     weight: 1
     duration: [2m, 4m]

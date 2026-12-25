@@ -105,6 +105,7 @@ ui:
     slippery-tip: "Sprinting carries you farther outdoors. Sneak to keep your footing."
     outdoors: "<conditions> outdoors"
     under-cover: "<conditions> under cover"
+    felt-below: "<conditions>, <degrees> °C or colder"
     wind: "Wind outdoors"
     wind-tip: "A tailwind speeds you up. A headwind slows you down."
 

@@ -147,7 +147,7 @@ class FxTest {
         var files = PackBuilder.files();
         var meta = JsonParser.parseString(new String(files.get("pack.mcmeta"))).getAsJsonObject().getAsJsonObject("pack");
         assertEquals(PackBuilder.RESOURCE_FORMAT, meta.get("min_format").getAsInt());
-        for (String model : List.of(PackBuilder.AURORA_GREEN, PackBuilder.AURORA_VIOLET, PackBuilder.WAVE, PackBuilder.PLUME, PackBuilder.LAVA_JET,
+        for (String model : List.of(PackBuilder.AURORA_GREEN, PackBuilder.AURORA_VIOLET, PackBuilder.WAVE, PackBuilder.PLUME, PackBuilder.FUNNEL, PackBuilder.LAVA_JET,
                 PackBuilder.ECLIPSE, PackBuilder.ECLIPSE_MOON, PackBuilder.BLOOD_MOON)) {
             assertTrue(files.containsKey("assets/ucucraft_weather/items/" + model + ".json"), model);
             assertTrue(files.containsKey("assets/ucucraft_weather/models/item/" + model + ".json"), model);

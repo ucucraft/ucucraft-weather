@@ -314,7 +314,7 @@ public final class BlightService {
         String runId = run.runId();
         engine.onDrained(() -> {
             releaseTickets(run);
-            store.deleteRun(runId);
+            finish(store, runId, corrupt && run.settings().backup().quarantineBroken());
             if (activeRun == run) {
                 activeRun = null;
             }
@@ -325,11 +325,11 @@ public final class BlightService {
     private void restoreBlocking(BlightRun run) {
         BackupStore store = new BackupStore(folder, run.settings().backup().directory(),
                 plugin.getLogger());
-        submitRestoreJobs(store, run.runId());
+        boolean corrupt = submitRestoreJobs(store, run.runId());
         engine.drainBlocking(run.settings().engine().shutdownBudgetMs());
         releaseTickets(run);
         if (engine.idle()) {
-            store.deleteRun(run.runId());
+            finish(store, run.runId(), corrupt && run.settings().backup().quarantineBroken());
         }
         if (activeRun == run) {
             activeRun = null;
@@ -383,7 +383,18 @@ public final class BlightService {
             plugin.getLogger().warning("Some blocks from blight run '" + runId + "' could not be restored.");
         }
         plugin.getLogger().info("Recovered an unfinished blight restore for run '" + runId + "'.");
-        engine.onDrained(() -> store.deleteRun(runId));
+        engine.onDrained(() -> finish(store, runId, corrupt));
+    }
+
+    /** The restored run's backups go, unless some could not be read: those are kept for a repair by hand. */
+    private void finish(BackupStore store, String runId, boolean keep) {
+        if (!keep) {
+            store.deleteRun(runId);
+            return;
+        }
+        store.quarantine(runId);
+        plugin.getLogger().warning("Some chunks of blight run '" + runId + "' could not be restored and are still "
+                + "End Stone. Their backups are kept in " + store.brokenDir(runId) + ".");
     }
 
     private boolean submitRestoreJobs(BackupStore store, String runId) {

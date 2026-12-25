@@ -106,7 +106,8 @@ class SeasonShaderTest {
         assertEquals(FxTimeline.SEASON_CLOCK, t.get("clock").getAsString());
         var keys = t.getAsJsonObject("tracks").getAsJsonObject("minecraft:visual/night_vision_color").getAsJsonArray("keyframes");
         assertEquals(49, keys.size());
-        assertEquals("#5a2fa5", keys.get(47).getAsJsonObject().get("value").getAsString());
+        assertEquals("#959595", keys.get(0).getAsJsonObject().get("value").getAsString());
+        assertEquals("#989897", keys.get(47).getAsJsonObject().get("value").getAsString());
         assertEquals("#999999", keys.get(48).getAsJsonObject().get("value").getAsString());
         assertEquals(47_500, FxTimeline.seasonTicks(47));
         assertEquals(48_500, FxTimeline.seasonTicks(FxTimeline.SEASON_NONE));

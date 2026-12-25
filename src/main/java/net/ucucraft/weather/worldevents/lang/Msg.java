@@ -23,6 +23,7 @@ public enum Msg {
     UNKNOWN_EVENT("command.unknown-event"),
     INVALID_DURATION("command.invalid-duration"),
     INVALID_TIME("command.invalid-time"),
+    INVALID_RANGE("command.invalid-range"),
 
     LIST_HEADER("command.list.header"),
     LIST_ENTRY("command.list.entry"),

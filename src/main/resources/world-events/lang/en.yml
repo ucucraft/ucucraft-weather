@@ -60,6 +60,7 @@ command:
   unknown-event: '<red>Unknown event: <white><id></white></red>'
   invalid-duration: '<red>Invalid duration: <white><input></white></red> <gray>(try 30s, 20m, 6h, 1h30m)</gray>'
   invalid-time: '<red>Invalid time: <white><input></white></red> <gray>(try 12:00)</gray>'
+  invalid-range: '<red><white><max></white> is shorter than <white><min></white></red> <gray>(shortest first: 1h 3h)</gray>'
 
   list:
     header: '<aqua>World events</aqua> <gray>(<count>)</gray>'

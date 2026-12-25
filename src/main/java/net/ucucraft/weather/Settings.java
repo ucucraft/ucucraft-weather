@@ -43,10 +43,13 @@ public final class Settings {
 
     public record WindSpeed(boolean enabled, double min, double tailwind, double headwind) {}
 
-    /** @param exposed null when the rule applies indoors and out */
-    public record Rule(Set<Conditions> when, Boolean exposed, List<EffectSpec> effects, int freezeTicks, float exhaustion) {
-        public boolean matches(Set<Conditions> conditions, boolean openSky) {
-            return conditions.containsAll(when) && (exposed == null || exposed == openSky);
+    /**
+     * @param exposed   null when the rule applies indoors and out
+     * @param feltBelow the rule needs a felt temperature at or below this; +infinity for any
+     */
+    public record Rule(Set<Conditions> when, Boolean exposed, double feltBelow, List<EffectSpec> effects, int freezeTicks, float exhaustion) {
+        public boolean matches(Set<Conditions> conditions, boolean openSky, double felt) {
+            return conditions.containsAll(when) && (exposed == null || exposed == openSky) && felt <= feltBelow;
         }
     }
 
@@ -211,7 +214,8 @@ public final class Settings {
             @SuppressWarnings("unchecked")
             List<Map<?, ?>> fx = m.get("effects") instanceof List<?> l ? (List<Map<?, ?>>) (List<?>) l.stream()
                 .filter(Map.class::isInstance).toList() : List.of();
-            rules.add(new Rule(when, exposed, Specs.effects(fx, where, log),
+            rules.add(new Rule(when, exposed,
+                m.get("felt-below") instanceof Number n ? n.doubleValue() : Double.POSITIVE_INFINITY, Specs.effects(fx, where, log),
                 m.get("freeze-ticks") instanceof Number n ? n.intValue() : 0,
                 m.get("exhaustion") instanceof Number n ? n.floatValue() : 0));
         }

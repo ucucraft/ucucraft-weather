@@ -321,7 +321,7 @@ public final class PlayerWeather implements Listener {
         }
         if (gear != null) gear.footing(p, st.performance.playerInterval() + 10);
         for (Settings.Rule rule : st.effects.rules()) {
-            if (!rule.matches(conditions, exposed)) continue;
+            if (!rule.matches(conditions, exposed, snap.felt())) continue;
             for (EffectSpec e : rule.effects()) e.apply(p, ticks);
             if (rule.freezeTicks() > 0)
                 p.setFreezeTicks(Math.min(p.getMaxFreezeTicks() + 40, p.getFreezeTicks() + rule.freezeTicks()));

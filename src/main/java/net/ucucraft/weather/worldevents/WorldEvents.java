@@ -201,18 +201,20 @@ public final class WorldEvents implements Listener {
         riftService.configure(riftRules());
         ZoneId zone = configManager.zone();
         manager = new WorldEventManager(registry, configManager, new WorldEventContext(host, lang, random, zone));
-        scheduler = new EventScheduler(manager);
+        scheduler = new EventScheduler(manager, new java.io.File(folder, "schedule.yml"), getLogger());
         manager.load();
 
         for (WorldEvent event : manager.events()) {
             scheduler.install(event.id(), buildSchedule(event.id()));
         }
+        scheduler.restore();
         restartTask();
     }
 
     /** Rebuilds an event's schedule from config and re-arms it. */
     public void installSchedule(String id) {
         scheduler.install(id, buildSchedule(id));
+        scheduler.save();
     }
 
     private EventSchedule buildSchedule(String id) {

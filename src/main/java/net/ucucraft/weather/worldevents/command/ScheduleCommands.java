@@ -48,7 +48,7 @@ final class ScheduleCommands {
                                                                 Instant.now().plus(delay))))
                                                 .orElse(Command.SINGLE_SUCCESS))))
                         .then(Commands.literal("at")
-                                .then(Commands.argument("time", StringArgumentType.word())
+                                .then(Commands.argument("time", StringArgumentType.greedyString())
                                         .suggests(CommandSupport.suggest(TIME_SUGGESTIONS))
                                         .executes(context -> CommandSupport.event(context, plugin)
                                                 .flatMap(event -> nextOccurrence(context, plugin)
@@ -148,8 +148,15 @@ final class ScheduleCommands {
     }
 
     private static int random(CommandContext<CommandSourceStack> context, WorldEvents plugin) {
-        if (CommandSupport.duration(context, plugin, "min").isEmpty()
-                || CommandSupport.duration(context, plugin, "max").isEmpty()) {
+        var min = CommandSupport.duration(context, plugin, "min");
+        var max = CommandSupport.duration(context, plugin, "max");
+        if (min.isEmpty() || max.isEmpty()) {
+            return Command.SINGLE_SUCCESS;
+        }
+        if (max.get().compareTo(min.get()) < 0) {
+            plugin.lang().send(context.getSource().getSender(), Msg.INVALID_RANGE,
+                    Placeholder.unparsed("min", StringArgumentType.getString(context, "min")),
+                    Placeholder.unparsed("max", StringArgumentType.getString(context, "max")));
             return Command.SINGLE_SUCCESS;
         }
         return update(context, plugin, section -> {

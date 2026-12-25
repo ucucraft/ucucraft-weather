@@ -2,16 +2,21 @@ package net.ucucraft.weather.events;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 
 import net.ucucraft.weather.WeatherService;
 import net.ucucraft.weather.event.ActiveEvent;
+import net.ucucraft.weather.event.EventManager;
 import net.ucucraft.weather.event.EventType;
+import net.ucucraft.weather.fx.Displays;
+import net.ucucraft.weather.fx.PackBuilder;
 import net.ucucraft.weather.integration.Claims;
 import net.ucucraft.weather.model.Belt;
 import net.ucucraft.weather.model.Vec;
@@ -26,13 +31,16 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.util.Vector;
+import org.joml.Vector3f;
 
 /**
  * A funnel that drops out of a strong thunderstorm over land and travels with the storm. Exposed
@@ -125,6 +133,9 @@ public final class Tornado extends ActiveEvent {
     private final RandomGenerator random = RandomGenerator.getDefault();
     private final double heading0 = random.nextDouble() * Math.PI * 2;
     private final List<FallingBlock> debris = new ArrayList<>();
+    /** Slices of the funnel from the ground up, for players with the pack. */
+    private final List<ItemDisplay> funnel = new ArrayList<>();
+    private final Set<UUID> shownTo = new HashSet<>();
     private double blockBudget, spin;
 
     Tornado(Type type, WeatherService service, WorldWeather weather, Location center, long durationTicks) {
@@ -151,6 +162,7 @@ public final class Tornado extends ActiveEvent {
         center.setY(ground + 1);
         spin += dt * 6;
         draw(power);
+        funnel(power);
         pull(power, dt);
         if (type.blocks && power > .3) tear(power, dt);
         debris.removeIf(f -> !f.isValid());
@@ -165,25 +177,79 @@ public final class Tornado extends ActiveEvent {
         center.add(Math.cos(heading) * step, 0, Math.sin(heading) * step);
     }
 
+    private static final Particle.DustOptions DARK = new Particle.DustOptions(org.bukkit.Color.fromRGB(0x3E4147), 4),
+        PALE = new Particle.DustOptions(org.bukkit.Color.fromRGB(0x767C84), 4);
+
     /** A dark rotating cone, wide at the cloud base, with a skirt of dust and debris on the ground. */
     private void draw(double power) {
         double density = type.particles * service.settings().particleDensity * power;
         if (density <= 0 || age % 2 != 0) return;
-        int rings = (int) Math.round(18 * Math.min(density, 2));
+        int rings = (int) Math.round(30 * Math.min(density, 2));
         for (Player p : world.getPlayers()) {
             Location eye = p.getLocation();
             if (eye.distanceSquared(center) > 300 * 300) continue;
             for (int i = 0; i < rings; i++) {
-                double h = type.height * (i + random.nextDouble()) / rings, r = type.core * (0.35 + 1.6 * Math.pow(h / type.height, 1.6));
+                double h = type.height * (i + random.nextDouble()) / rings, r = width(h);
                 double a = spin * (1.4 - h / type.height) + random.nextDouble() * Math.PI * 2;
                 Location at = center.clone().add(Math.cos(a) * r, h, Math.sin(a) * r);
-                p.spawnParticle(h < type.height * .7 ? Particle.LARGE_SMOKE : Particle.CLOUD, at, 1, 0.3, 0.3, 0.3, 0.01);
-                if (i % 3 == 0) p.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at, 0, -Math.sin(a) * .2, .05, Math.cos(a) * .2, 1);
+                // Forced: the client shows other particles only within 32 blocks.
+                p.spawnParticle(Particle.DUST, at, 1, 0.4, 0.4, 0.4, 0, h < type.height * .7 ? DARK : PALE, true);
+                if (i % 2 == 0) p.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at, 0, -Math.sin(a) * .2, .05, Math.cos(a) * .2, 1, null, true);
             }
             BlockData dust = center.clone().add(0, -1, 0).getBlock().getBlockData();
             if (!dust.getMaterial().isAir())
-                p.spawnParticle(Particle.BLOCK, center.clone().add(0, .5, 0), (int) (10 * Math.min(density, 2)), type.core, .6, type.core, 0.2, dust);
+                p.spawnParticle(Particle.BLOCK, center.clone().add(0, .5, 0), (int) (16 * Math.min(density, 2)), type.core, .6, type.core, 0.2, dust, true);
         }
+    }
+
+    private double width(double h) {
+        return type.core * (0.35 + 1.6 * Math.pow(h / type.height, 1.6));
+    }
+
+    /** The funnel itself: turning slices that face the viewer, stacked into a cone that sways as it travels. */
+    private void funnel(double power) {
+        var fx = fx();
+        if (fx == null) return;
+        // Slices are lost when a player leaves their chunk behind and it unloads.
+        if (!funnel.isEmpty() && funnel.stream().anyMatch(d -> !d.isValid())) clearFunnel();
+        if (funnel.isEmpty()) {
+            for (int i = 0; i < SLICES; i++) {
+                ItemDisplay d = fx.displays().model(center, PackBuilder.FUNNEL);
+                d.setBillboard(Display.Billboard.VERTICAL);
+                d.setBrightness(new Display.Brightness(0, 12));
+                d.setViewRange(8);
+                d.setTeleportDuration(EventManager.TICK);
+                shape(d, i, 0, 0);
+                funnel.add(d);
+            }
+        }
+        for (Player p : world.getPlayers()) {
+            boolean wants = pack(p) && p.getLocation().distanceSquared(center) < 400 * 400;
+            if (wants && shownTo.add(p.getUniqueId())) funnel.forEach(d -> fx.displays().show(d, p));
+            else if (!wants && shownTo.remove(p.getUniqueId())) funnel.forEach(d -> fx.displays().hide(d, p));
+        }
+        Location at = center.clone();
+        at.setRotation(0, 0);
+        for (int i = 0; i < SLICES; i++) {
+            funnel.get(i).teleport(at);
+            shape(funnel.get(i), i, power, 10);
+        }
+    }
+
+    private static final int SLICES = 22;
+
+    /** Forming, the funnel reaches down from the cloud; at full power it touches the ground. */
+    private void shape(ItemDisplay d, int i, double power, int ticks) {
+        double slice = type.height / SLICES, h = (i + .5) * slice, grown = Math.clamp(power * 1.6 - (1 - h / type.height) * .6, 0, 1);
+        double sway = h / type.height * 5, t = age / 20.0;
+        Displays.transform(d, new Vector3f((float) (Math.sin(t * .5 + h * .06) * sway), (float) h, (float) (Math.cos(t * .4 + h * .05) * sway + i * .02)),
+            0, 0, new Vector3f((float) (width(h) * 2.6 * grown / 3), (float) (slice * 2.4 * Math.max(.01, grown) / 3), 1), ticks);
+    }
+
+    private void clearFunnel() {
+        if (fx() != null) funnel.forEach(fx().displays()::remove);
+        funnel.clear();
+        shownTo.clear();
     }
 
     /** Swirl, pull inward and lift what stands outside within reach. */
@@ -263,6 +329,7 @@ public final class Tornado extends ActiveEvent {
     @Override
     public void end() {
         super.end();
+        clearFunnel();
         debris.clear();
     }
 }
