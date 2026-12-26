@@ -96,7 +96,7 @@ public final class WeatherPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(this, this);
         pm.registerEvents(fx.pack(), this);
         pm.registerEvents(fx.displays(), this);
-        var events = new net.ucucraft.weather.worldevents.WorldEvents(this);
+        var events = new net.ucucraft.weather.worldevents.WorldEvents(this, () -> fx);
         if (events.enable()) worldEvents = events;
         seasonLine = new net.ucucraft.weather.player.SeasonLine(this);
         command = new WeatherCommand(this);

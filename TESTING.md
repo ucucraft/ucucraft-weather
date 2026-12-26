@@ -4,11 +4,7 @@ This file feeds the repo's GitHub issues. Each `###` entry under **Known bugs** 
 
 ## Known bugs
 
-### Fog fights other plugins that set player time · #2
-
-Fog is drawn with the player clock. Another plugin that sets a player's time would fight it, and worlds past about 1.5 billion ticks of full time are not supported (the plugin warns near it).
-
-- Check whether any plugin on the live server sets player time. If one does, decide which wins.
+None known.
 
 ## To test
 
@@ -154,6 +150,7 @@ Tested on a flat scratch world on 2026-12-23: lighting refused, old portals iner
 
 - [ ] Rifts open on island land 400 to 3,000 blocks out and never in the sea, on claims or within 4 chunks of them; how long the search takes (it reads generated chunks on the main thread)
 - [ ] The Nether end on real terrain near the scaled position: on a ledge when there is one, a carved chamber otherwise, never in lava
-- [ ] The Dynmap marker and the season line near the portal
+- [ ] The Dynmap marker and the season line near the rift
+- [ ] How the giant rift looks and runs with many players around it, with shader packs, and without the weather pack
 - [ ] Players who were in the Nether before the update die on their first login while no rift is open: tell players before deploying
 

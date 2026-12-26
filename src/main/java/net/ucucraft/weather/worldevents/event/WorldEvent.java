@@ -42,6 +42,16 @@ public abstract class WorldEvent {
     protected void onTick() {
     }
 
+    /** Called every tick while the event waits for its scheduled start. */
+    protected void onUpcoming(Duration left) {
+    }
+
+    public final void upcoming(Duration left) {
+        if (state != EventState.RUNNING) {
+            onUpcoming(left);
+        }
+    }
+
     /** Override to refuse a start (missing dependency, still cleaning up a previous run, ...). */
     protected boolean canStart(EventTrigger trigger) {
         return true;

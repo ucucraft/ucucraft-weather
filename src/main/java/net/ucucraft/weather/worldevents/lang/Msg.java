@@ -71,6 +71,8 @@ public enum Msg {
 
     RIFT_NO_NETHER("event.rift.no-nether"),
     RIFT_NO_SPOT("event.rift.no-spot"),
+    RIFT_SOON("event.rift.soon"),
+    RIFT_SOON_NEAR("event.rift.soon-near"),
     RIFT_OPENED("event.rift.opened"),
     RIFT_OPENED_NEAR("event.rift.opened-near"),
     RIFT_LOCATION("event.rift.location"),

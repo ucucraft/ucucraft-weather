@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
 import net.kyori.adventure.bossbar.BossBar;
@@ -19,6 +20,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.title.Title;
+import net.ucucraft.weather.fx.Fx;
 import net.ucucraft.weather.worldevents.event.EventTrigger;
 import net.ucucraft.weather.worldevents.event.StopReason;
 import net.ucucraft.weather.worldevents.event.WorldEvent;
@@ -32,16 +34,13 @@ import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.PortalType;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.TileState;
-import org.bukkit.Axis;
 import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.Orientable;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -61,10 +60,11 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 /**
  * Keeps the Nether shut except through the rift. Players cannot light or use Nether portals of
- * their own; a {@code nether-rift} event opens one portal in the wilderness and a matching one in
+ * their own; a {@code nether-rift} event tears a rift open in the wilderness and a matching one in
  * the Nether, and whoever is still in the Nether when it closes dies. The blocks it replaces are
  * saved to {@code world-events/rift.yml} and put back when it closes, or on the next start after a
  * crash.
@@ -81,17 +81,24 @@ public final class RiftService implements Listener {
     private final File file;
     private final LangManager lang;
     private final RandomGenerator random;
+    private final Supplier<Fx> fx;
 
     /** The rule set from config, even when the event is disabled; {@code null} without a nether-rift entry. */
     private RiftSettings rules;
     private Plan plan;
     private Run run;
+    /** Seconds before the coming rift that players were told about, and the ground kept for it. */
+    private final Set<Integer> told = new HashSet<>();
+    private final Set<Key> reserved = new HashSet<>();
+    private Duration untilOpen;
+    private String event = "", awaited = "";
 
     private final Set<UUID> doomed = new HashSet<>();
     private final Map<UUID, Long> travelled = new HashMap<>();
     private final Map<UUID, Long> noticed = new HashMap<>();
 
-    public RiftService(JavaPlugin plugin, File folder, LangManager lang, RandomGenerator random) {
+    public RiftService(JavaPlugin plugin, File folder, LangManager lang, RandomGenerator random, Supplier<Fx> fx) {
+        this.fx = fx;
         this.plugin = plugin;
         this.file = new File(folder, "rift.yml");
         this.lang = lang;
@@ -117,6 +124,10 @@ public final class RiftService implements Listener {
         final Set<Integer> warned = new HashSet<>();
         final Set<UUID> viewers = new HashSet<>();
         BossBar bar;
+        RiftLight above, below;
+        BukkitTask light;
+        long age;
+        boolean closing;
         Instant ends;
         Duration total = Duration.ZERO;
 
@@ -135,6 +146,76 @@ public final class RiftService implements Listener {
     /** Picks both ends of the rift; refuses the start when there is no Nether or no spot. */
     public boolean prepare(WorldEvent event, RiftSettings settings, EventTrigger trigger) {
         if (run != null) return false;
+        if (plan != null && usable(plan, settings)) return true;
+        Msg problem = choose(settings);
+        if (problem == null) return true;
+        if (trigger == EventTrigger.SCHEDULE) {
+            plugin.getLogger().warning(event.displayName() + " refused to start: " + lang.raw(problem));
+        } else {
+            lang.broadcast(problem, event.placeholders());
+        }
+        return false;
+    }
+
+    /**
+     * Counts down to the scheduled rift: its place is picked at the first notice, so players can set
+     * out before it opens. The ground there can't be built on or dug up until then.
+     */
+    public void upcoming(WorldEvent event, RiftSettings settings, Duration left) {
+        if (run != null || settings.notices().isEmpty()) return;
+        long seconds = Math.max(0, left.toSeconds());
+        if (seconds > settings.notices().getFirst()) {
+            if (!told.isEmpty() && event.id().equals(awaited)) forget();
+            return;
+        }
+        untilOpen = left;
+        awaited = event.id();
+        this.event = event.displayName();
+        int due = 0;
+        for (int notice : settings.notices()) if (seconds <= notice) due = notice;
+        if (told.contains(due)) return;
+        for (int notice : settings.notices()) if (notice >= due) told.add(notice);
+        if (plan == null || !usable(plan, settings)) {
+            Msg problem = choose(settings);
+            if (problem != null) {
+                plugin.getLogger().warning(event.displayName() + " has no place yet: " + lang.raw(problem));
+                return;
+            }
+        }
+        // Rounded to the notice unless the server was down when it was due.
+        Duration shown = due - seconds <= 2 ? Duration.ofSeconds(due) : Duration.ofSeconds(seconds);
+        Bukkit.getServer().sendMessage(lang.prefixed(soonMessage(plan), where(plan, event.displayName(), shown)));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, .6f);
+        }
+    }
+
+    /** Tells someone who joins between the first notice and the opening. */
+    public void sendUpcoming(Player player) {
+        if (run != null || plan == null || told.isEmpty() || untilOpen == null) return;
+        lang.send(player, soonMessage(plan), where(plan, event, Duration.ofSeconds(Math.max(1, untilOpen.toSeconds()))));
+    }
+
+    private void forget() {
+        plan = null;
+        told.clear();
+        reserved.clear();
+        untilOpen = null;
+    }
+
+    /** Whether the place picked at the first notice will still do. */
+    private boolean usable(Plan plan, RiftSettings settings) {
+        if (!plan.settings().equals(settings) || Bukkit.getWorld(plan.overworld().getUID()) == null
+                || Bukkit.getWorld(plan.nether().getUID()) == null) return false;
+        Set<ChunkCoord> claims = new CountriesClaims().claimsByWorld().getOrDefault(plan.overworld().getName(), Set.of());
+        return !nearClaim(claims, plan.up().x() >> 4, plan.up().z() >> 4, settings.claimMarginChunks())
+                && !touchesContainers(plan.overworld(), plan.up()) && !touchesContainers(plan.nether(), plan.down());
+    }
+
+    /** Picks a new place for both ends; returns what stands in the way, or null. */
+    private Msg choose(RiftSettings settings) {
+        plan = null;
+        reserved.clear();
         World overworld = world(settings.world(), World.Environment.NORMAL);
         World nether = world(settings.nether(), World.Environment.NETHER);
         Msg problem = null;
@@ -146,14 +227,7 @@ public final class RiftService implements Listener {
             if (up == null) problem = Msg.RIFT_NO_SPOT;
             else down = findNether(nether, overworld, up);
         }
-        if (problem != null) {
-            if (trigger == EventTrigger.SCHEDULE) {
-                plugin.getLogger().warning(event.displayName() + " refused to start: " + lang.raw(problem));
-            } else {
-                lang.broadcast(problem, event.placeholders());
-            }
-            return false;
-        }
+        if (problem != null) return problem;
         int hintX = up.centre().x(), hintZ = up.centre().z();
         if (settings.hintRadius() > 0) {
             double angle = random.nextDouble() * Math.PI * 2, distance = Math.sqrt(random.nextDouble()) * settings.hintRadius();
@@ -161,12 +235,14 @@ public final class RiftService implements Listener {
             hintZ += (int) Math.round(Math.sin(angle) * distance);
         }
         plan = new Plan(overworld, nether, up, down, settings, hintX, hintZ);
-        return true;
+        for (RiftFrame.Pos p : up.all()) reserved.add(new Key(overworld.getName(), p.x(), p.y(), p.z()));
+        for (RiftFrame.Pos p : down.all()) reserved.add(new Key(nether.getName(), p.x(), p.y(), p.z()));
+        return null;
     }
 
     public void open(WorldEvent event) {
         Plan plan = this.plan;
-        this.plan = null;
+        forget();
         if (plan == null) return;
         Run run = new Run(plan, event.displayName());
         build(run, plan.overworld(), plan.up(), false);
@@ -177,6 +253,9 @@ public final class RiftService implements Listener {
         run.bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.PURPLE, BossBar.Overlay.PROGRESS);
         this.run = run;
         plan.overworld().playSound(location(plan.overworld(), plan.up().centre()), Sound.BLOCK_END_PORTAL_SPAWN, 4f, .6f);
+        run.above = new RiftLight(plan.overworld(), plan.up(), plan.settings().beam() ? 44 : 16, random, fx.get());
+        run.below = new RiftLight(plan.nether(), plan.down(), 16, random, fx.get());
+        run.light = Bukkit.getScheduler().runTaskTimer(plugin, () -> shine(run), 1L, RiftLight.STEP);
         // After the generic "has begun" line, which WorldEvent sends once onStart returns.
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (this.run == run) Bukkit.getServer().sendMessage(lang.prefixed(openedMessage(run), where(run)));
@@ -190,14 +269,15 @@ public final class RiftService implements Listener {
         if (left != null && left.isNegative()) left = Duration.ZERO;
         updateBar(run, left);
         if (left != null) warn(run, left);
-        if (run.plan.settings().beam()) beam(run);
+        run.closing = left != null && left.toSeconds() <= 60;
     }
 
     public void close(StopReason reason) {
-        plan = null;
+        forget();
         Run run = this.run;
         if (run == null) return;
         this.run = null;
+        dark(run);
         hideBar(run);
         boolean forReal = reason == StopReason.FINISHED || reason == StopReason.COMMAND;
         List<String> lost = new ArrayList<>();
@@ -242,7 +322,9 @@ public final class RiftService implements Listener {
 
     /** Hides the boss bar; the blocks are put back by {@link #close} when the manager stops the event. */
     public void shutdown() {
-        if (run != null) hideBar(run);
+        if (run == null) return;
+        dark(run);
+        hideBar(run);
     }
 
     public List<Location> mapBounds() {
@@ -264,16 +346,23 @@ public final class RiftService implements Listener {
         return run.plan.settings().hintRadius() > 0 ? Msg.RIFT_OPENED_NEAR : Msg.RIFT_OPENED;
     }
 
+    private static Msg soonMessage(Plan plan) {
+        return plan.settings().hintRadius() > 0 ? Msg.RIFT_SOON_NEAR : Msg.RIFT_SOON;
+    }
+
     private TagResolver[] where(Run run) {
-        RiftFrame.Pos c = run.plan.up().centre();
-        boolean hint = run.plan.settings().hintRadius() > 0;
+        return where(run.plan, run.event, run.ends == null ? null : Duration.between(Instant.now(), run.ends));
+    }
+
+    private static TagResolver[] where(Plan plan, String event, Duration left) {
+        RiftFrame.Pos c = plan.up().centre();
+        boolean hint = plan.settings().hintRadius() > 0;
         return new TagResolver[]{
-                Placeholder.unparsed("event", run.event),
-                Placeholder.unparsed("x", String.valueOf(hint ? run.plan.hintX() : c.x())),
+                Placeholder.unparsed("event", event),
+                Placeholder.unparsed("x", String.valueOf(hint ? plan.hintX() : c.x())),
                 Placeholder.unparsed("y", String.valueOf(c.y())),
-                Placeholder.unparsed("z", String.valueOf(hint ? run.plan.hintZ() : c.z())),
-                Placeholder.unparsed("remaining", run.ends == null ? "—"
-                        : Durations.format(Duration.between(Instant.now(), run.ends)))
+                Placeholder.unparsed("z", String.valueOf(hint ? plan.hintZ() : c.z())),
+                Placeholder.unparsed("remaining", left == null ? "—" : Durations.format(left))
         };
     }
 
@@ -342,14 +431,43 @@ public final class RiftService implements Listener {
         }
     }
 
-    /** A column of portal sparks over the overworld end, seen from afar. */
-    private void beam(Run run) {
-        World w = run.plan.overworld();
-        RiftFrame.Pos c = run.plan.up().centre();
-        if (!w.isChunkLoaded(c.x() >> 4, c.z() >> 4)) return;
-        for (int i = 0; i < 24; i++) {
-            w.spawnParticle(Particle.REVERSE_PORTAL, c.x() + .5, c.y() + 3 + i * 1.5, c.z() + .5, 2, .15, .3, .15, 0, null, true);
+    // ---------------------------------------------------------------- the tear
+
+    private void shine(Run run) {
+        run.age += RiftLight.STEP;
+        run.above.draw(run.age, run.closing);
+        run.below.draw(run.age, run.closing);
+        if (run.age % 80 < RiftLight.STEP) {
+            hum(run.plan.overworld(), run.plan.up());
+            hum(run.plan.nether(), run.plan.down());
         }
+        Plan plan = run.plan;
+        for (Player player : List.copyOf(plan.overworld().getPlayers())) step(player, plan.up(), plan.nether(), plan.down());
+        for (Player player : List.copyOf(plan.nether().getPlayers())) step(player, plan.down(), plan.overworld(), plan.up());
+    }
+
+    private static void dark(Run run) {
+        run.light.cancel();
+        run.above.remove();
+        run.below.remove();
+    }
+
+    private static void hum(World world, RiftFrame frame) {
+        RiftFrame.Pos c = frame.centre();
+        if (world.isChunkLoaded(c.x() >> 4, c.z() >> 4)) {
+            world.playSound(location(world, c), Sound.BLOCK_BEACON_AMBIENT, 1.2f, 1.4f);
+        }
+    }
+
+    /** Takes a player who walked into the tear to the other end. */
+    private void step(Player player, RiftFrame from, World world, RiftFrame to) {
+        Location at = player.getLocation();
+        if (!from.touches(at.getX(), at.getY(), at.getZ()) || player.isDead() || player.isInsideVehicle()
+                || player.getGameMode() == GameMode.SPECTATOR || !cooled(travelled, player, TRAVEL_COOLDOWN_MS)) return;
+        Location target = landing(world, to);
+        player.teleportAsync(target, TeleportCause.PLUGIN).thenAccept(done -> {
+            if (done) player.playSound(target, Sound.BLOCK_PORTAL_TRAVEL, .4f, 1f);
+        });
     }
 
     // ---------------------------------------------------------------- finding a spot
@@ -392,12 +510,12 @@ public final class RiftService implements Listener {
     /** A frame on dry, nearly flat ground at {@code (x, z)}, or null. Only already generated chunks are used. */
     private RiftFrame surfaceFrame(World world, int x, int z, boolean alongX) {
         RiftFrame probe = new RiftFrame(x, 0, z, alongX);
-        for (RiftFrame.Pos column : probe.footprint()) {
+        for (RiftFrame.Pos column : probe.floor()) {
             if (!world.isChunkGenerated(column.x() >> 4, column.z() >> 4)) return null;
         }
         int ground = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
         if (ground < world.getSeaLevel() - 1) return null;
-        for (RiftFrame.Pos column : probe.footprint()) {
+        for (RiftFrame.Pos column : probe.floor()) {
             int y = world.getHighestBlockYAt(column.x(), column.z(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
             if (Math.abs(y - ground) > 1) return null;
             Block top = world.getBlockAt(column.x(), y, column.z());
@@ -443,7 +561,7 @@ public final class RiftService implements Listener {
     }
 
     private static boolean fits(World world, RiftFrame frame) {
-        for (RiftFrame.Pos p : frame.footprint()) {
+        for (RiftFrame.Pos p : frame.floor()) {
             Block floor = world.getBlockAt(p.x(), p.y(), p.z());
             if (!floor.getType().isSolid()) return false;
             for (int up = 1; up <= 4; up++) {
@@ -466,23 +584,24 @@ public final class RiftService implements Listener {
 
     private void build(Run run, World world, RiftFrame frame, boolean nether) {
         BlockData air = Material.AIR.createBlockData();
-        BlockData obsidian = Material.OBSIDIAN.createBlockData();
+        // Holes in the floor are filled with the ground around them, so nothing but light marks the place.
+        Block ground = world.getBlockAt(frame.x(), frame.y(), frame.z());
+        BlockData fill = nether ? Material.BLACKSTONE.createBlockData()
+                : ground.getType().isOccluding() && !ground.getType().hasGravity() ? ground.getBlockData() : Material.STONE.createBlockData();
         if (nether) {
             for (RiftFrame.Pos p : frame.shell()) {
                 Block block = world.getBlockAt(p.x(), p.y(), p.z());
-                if (block.getType() == Material.LAVA || block.getType() == Material.FIRE) set(run, block, obsidian, false);
+                if (block.getType() == Material.LAVA || block.getType() == Material.FIRE) set(run, block, fill, false);
             }
         }
         for (RiftFrame.Pos p : frame.floor()) {
             Block block = world.getBlockAt(p.x(), p.y(), p.z());
-            if (!block.getType().isSolid() || block.getType() == Material.MAGMA_BLOCK) set(run, block, obsidian, true);
+            if (!block.getType().isSolid() || block.getType() == Material.MAGMA_BLOCK) set(run, block, fill, true);
             else run.guarded.add(key(block));
         }
         for (RiftFrame.Pos p : frame.clearance()) set(run, world.getBlockAt(p.x(), p.y(), p.z()), air, true);
-        for (RiftFrame.Pos p : frame.frame()) set(run, world.getBlockAt(p.x(), p.y(), p.z()), obsidian, true);
-        Orientable portal = (Orientable) Material.NETHER_PORTAL.createBlockData();
-        portal.setAxis(frame.alongX() ? Axis.X : Axis.Z);
-        for (RiftFrame.Pos p : frame.portal()) set(run, world.getBlockAt(p.x(), p.y(), p.z()), portal, true);
+        // Particles light nothing up, so the tear gets its glow from invisible light blocks.
+        for (RiftFrame.Pos p : frame.opening()) set(run, world.getBlockAt(p.x(), p.y(), p.z()), Material.LIGHT.createBlockData(), true);
     }
 
     private void set(Run run, Block block, BlockData data, boolean guard) {
@@ -550,7 +669,8 @@ public final class RiftService implements Listener {
 
     private boolean guarded(Block block) {
         Run run = this.run;
-        return run != null && run.guarded.contains(key(block));
+        if (run != null) return run.guarded.contains(key(block));
+        return !reserved.isEmpty() && reserved.contains(key(block));
     }
 
     private World netherWorld() {
@@ -588,29 +708,7 @@ public final class RiftService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerPortal(PlayerPortalEvent event) {
-        if (event.getCause() != TeleportCause.NETHER_PORTAL) return;
-        Run run = this.run;
-        Location from = event.getFrom();
-        Location to = null;
-        if (run != null && from.getWorld() != null) {
-            int x = from.getBlockX(), y = from.getBlockY(), z = from.getBlockZ();
-            if (from.getWorld().equals(run.plan.overworld()) && run.plan.up().inside(x, y, z)) {
-                to = landing(run.plan.nether(), run.plan.down());
-            } else if (from.getWorld().equals(run.plan.nether()) && run.plan.down().inside(x, y, z)) {
-                to = landing(run.plan.overworld(), run.plan.up());
-            }
-        }
-        if (to == null) {
-            if (rules != null && rules.banPlayerPortals()) event.setCancelled(true);
-            return;
-        }
-        event.setCancelled(true);
-        Player player = event.getPlayer();
-        if (!cooled(travelled, player, TRAVEL_COOLDOWN_MS)) return;
-        Location target = to;
-        player.teleportAsync(target, TeleportCause.PLUGIN).thenAccept(done -> {
-            if (done) player.playSound(target, Sound.BLOCK_PORTAL_TRAVEL, .4f, 1f);
-        });
+        if (event.getCause() == TeleportCause.NETHER_PORTAL && rules != null && rules.banPlayerPortals()) event.setCancelled(true);
     }
 
     /** Mobs and items do not travel: the vanilla route would build a portal of its own. */
@@ -670,12 +768,12 @@ public final class RiftService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
-        if (run != null) event.blockList().removeIf(this::guarded);
+        event.blockList().removeIf(this::guarded);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
-        if (run != null) event.blockList().removeIf(this::guarded);
+        event.blockList().removeIf(this::guarded);
     }
 
     private static boolean cooled(Map<UUID, Long> stamps, Player player, long ms) {

@@ -60,7 +60,10 @@ public final class WorldEvents implements Listener {
     private final JavaPlugin host;
     private final java.io.File folder;
 
-    public WorldEvents(JavaPlugin host) {
+    private final java.util.function.Supplier<net.ucucraft.weather.fx.Fx> fx;
+
+    public WorldEvents(JavaPlugin host, java.util.function.Supplier<net.ucucraft.weather.fx.Fx> fx) {
+        this.fx = fx;
         this.host = host;
         this.folder = new java.io.File(host.getDataFolder(), FOLDER);
     }
@@ -83,7 +86,7 @@ public final class WorldEvents implements Listener {
         lang.reload(configManager.language(), configManager.prefixEnabled());
 
         blightService = new BlightService(host, folder, lang, random);
-        riftService = new RiftService(host, folder, lang, random);
+        riftService = new RiftService(host, folder, lang, random, fx);
 
         getServer().getPluginManager().registerEvents(this, host);
         registerEventTypes();
@@ -128,6 +131,7 @@ public final class WorldEvents implements Listener {
             if (!player.isOnline()) return;
             var now = Instant.now();
             for (WorldEvent event : manager.events()) event.notifyJoin(player, now);
+            riftService.sendUpcoming(player);
         });
     }
 
@@ -233,6 +237,11 @@ public final class WorldEvents implements Listener {
         int interval = configManager.tickInterval();
         task = getServer().getScheduler().runTaskTimer(host, () -> {
             scheduler.tick();
+            Instant now = Instant.now();
+            for (WorldEvent event : manager.events()) {
+                event.upcoming(scheduler.nextRun(event.id()).map(at -> java.time.Duration.between(now, at))
+                        .orElse(java.time.Duration.ofDays(3650)));
+            }
             manager.tick();
         }, interval, interval);
     }

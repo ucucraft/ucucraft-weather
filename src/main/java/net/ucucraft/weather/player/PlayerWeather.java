@@ -58,6 +58,8 @@ public final class PlayerWeather implements Listener {
         net.ucucraft.weather.fx.SkyFx.Look skyOverride;
         ItemDisplay corona, moon, bloodMoon;
         int bloodTint = -1;
+        List<ItemDisplay> riding = List.of();
+        int rideAge;
         Boolean raining;
         boolean snowing;
         boolean debug;
@@ -73,6 +75,7 @@ public final class PlayerWeather implements Listener {
     private final NamespacedKey windKey;
     private final Map<UUID, State> states = new HashMap<>();
 
+    private final net.ucucraft.weather.fx.Riders riders = new net.ucucraft.weather.fx.Riders(org.bukkit.Bukkit.getLogger());
     private Gear gear;
 
     /** Season and weather items: clothing, umbrella, boots. Null without UcucraftItems support. */
@@ -219,7 +222,7 @@ public final class PlayerWeather implements Listener {
             && slot <= layout.eclipseSlot(FxTimeline.ECLIPSE_LEVELS);
         if (totality) {
             state.corona = ensure(p, state.corona, PackBuilder.ECLIPSE, anchor);
-            sky(state.corona, sx, sy, PackBuilder.SKY_DISTANCE, new Vector3f(), PackBuilder.CORONA_WIDTH);
+            sky(p, state.corona, sx, sy, PackBuilder.SKY_DISTANCE, new Vector3f(), PackBuilder.CORONA_WIDTH);
         } else state.corona = remove(state.corona);
 
         if (eclipse && look.coverage() > 0) {
@@ -228,14 +231,14 @@ public final class PlayerWeather implements Listener {
             float reach = (float) (look.moon() * (PackBuilder.MOON_WIDTH + 9.6) / 2);
             var offset = new Vector3f(tx * 0.95f, ty * 0.95f, 0.31f).normalize().mul(reach);
             state.moon = ensure(p, state.moon, PackBuilder.ECLIPSE_MOON, anchor);
-            sky(state.moon, sx, sy, PackBuilder.SKY_DISTANCE - 1, offset, PackBuilder.MOON_WIDTH);
+            sky(p, state.moon, sx, sy, PackBuilder.SKY_DISTANCE - 1, offset, PackBuilder.MOON_WIDTH);
         } else state.moon = remove(state.moon);
 
         if (pack && look != null && look.kind() == net.ucucraft.weather.fx.SkyFx.Look.Kind.BLOOD_MOON && -sy > -0.15) {
             boolean fresh = state.bloodMoon == null || !state.bloodMoon.isValid();
             state.bloodMoon = ensure(p, state.bloodMoon, PackBuilder.BLOOD_MOON, anchor);
             if (fresh) state.bloodTint = -1;
-            sky(state.bloodMoon, -sx, -sy, PackBuilder.SKY_DISTANCE, new Vector3f(), PackBuilder.BLOOD_MOON_WIDTH);
+            sky(p, state.bloodMoon, -sx, -sy, PackBuilder.SKY_DISTANCE, new Vector3f(), PackBuilder.BLOOD_MOON_WIDTH);
             // From pale to blood red as the event deepens, in 16 steps so the item changes rarely.
             int step = (int) Math.round(Shapes.clamp01(look.strength()) * 16);
             if (step != state.bloodTint) {
@@ -243,6 +246,22 @@ public final class PlayerWeather implements Listener {
                 Displays.tint(state.bloodMoon, org.bukkit.Color.fromRGB(FxTimeline.lerpRgb(0xF2EEE4, 0xC8160E, step / 16.0)));
             }
         } else state.bloodMoon = remove(state.bloodMoon);
+        ride(p, state);
+    }
+
+    /**
+     * Mounts the pieces on the player's client. Repeated every second, and right after a change,
+     * because the client forgets riders when the player respawns or a real passenger gets on or off.
+     */
+    private void ride(Player p, State state) {
+        var pieces = java.util.stream.Stream.of(state.corona, state.moon, state.bloodMoon).filter(Objects::nonNull).toList();
+        if (!pieces.equals(state.riding)) {
+            state.riding = pieces;
+            state.rideAge = 0;
+        }
+        if (pieces.isEmpty()) return;
+        if (state.rideAge < 3 || state.rideAge % (20 / GLIDE) == 0) riders.mount(p, pieces);
+        state.rideAge++;
     }
 
     private ItemDisplay ensure(Player p, ItemDisplay d, String model, Location anchor) {
@@ -252,13 +271,19 @@ public final class PlayerWeather implements Listener {
             d = fx.displays().model(anchor, model);
             d.setTeleportDuration(GLIDE);
             fx.displays().show(d, p);
-        } else d.teleport(anchor);
+        }
+        // The client draws a rider exactly where its own player is. A piece that is moved after the
+        // player instead always arrives a few ticks late and slides off the sun with every step. A
+        // rider's own position only has to stay within the range the server sends it at.
+        if (!riders.works() || d.getLocation().distanceSquared(anchor) > 24 * 24) d.teleport(anchor);
         return d;
     }
 
     /** Places a 3-block pack sheet at a distance along a sky direction (x up-east, y up), facing the eye. */
-    private static void sky(ItemDisplay d, float dx, float dy, float distance, Vector3f offset, float width) {
-        var at = new Vector3f(dx * distance, dy * distance, 0).add(offset);
+    private void sky(Player p, ItemDisplay d, float dx, float dy, float distance, Vector3f offset, float width) {
+        // Passengers sit on top of the player's head; the sky is measured from the eyes.
+        float eye = riders.works() ? (float) (p.getEyeHeight() - p.getHeight()) : 0;
+        var at = new Vector3f(dx * distance, dy * distance + eye, 0).add(offset);
         Displays.transform(d, at, (float) Math.PI / 2, (float) Math.atan2(-dy, dx), new Vector3f(width / 3, width / 3, 1), GLIDE);
     }
 

@@ -31,7 +31,9 @@ public final class PackBuilder {
     /** Item models the plugin puts on display entities. */
     public static final String AURORA_GREEN = "aurora_green", AURORA_VIOLET = "aurora_violet", WAVE = "wave",
         PLUME = "plume", FUNNEL = "funnel", LAVA_JET = "lava_jet", ECLIPSE = "eclipse_corona", ECLIPSE_MOON = "eclipse_moon",
-        BLOOD_MOON = "blood_moon";
+        BLOOD_MOON = "blood_moon", RIFT = "rift", RIFT_CURTAIN = "rift_curtain_";
+    /** Curtain models of the Nether rift, side by side. */
+    public static final int RIFT_CURTAINS = 4;
 
     /*
      * Sizes in the sky, for displays 64 blocks away. Vanilla draws the sun as a 60-block quad 100
@@ -120,6 +122,11 @@ public final class PackBuilder {
                 }
             }
         }
+        texture(out, RIFT, rift(128, 24), 4);
+        sheet(out, RIFT, RIFT);
+        texture(out, "rift_curtain", purple(aurora(0, RIFT_CURTAINS, RIFT_CURTAINS, true)), 5);
+        for (int part = 0; part < RIFT_CURTAINS; part++)
+            sheet(out, RIFT_CURTAIN + part, "rift_curtain", 16.0 * part / RIFT_CURTAINS, 16.0 * (part + 1) / RIFT_CURTAINS);
         texture(out, "wave", water(32, 16), 3);
         texture(out, "foam", foam(32, 8), 3);
         texture(out, "plume", plume(64, 8), 6);
@@ -423,6 +430,69 @@ public final class PackBuilder {
             }
         }
         return image;
+    }
+
+    /** Half the width of the rift's tear at a height 0..1, as a share of its widest: pointed at both ends. */
+    public static double tear(double height) {
+        double h = Math.clamp(height, 0, 1);
+        return Math.pow(Math.sin(Math.PI * Math.pow(h, 0.85)), 0.8);
+    }
+
+    /** The widest half-width of the tear on its sheet, as a share of half the sheet. */
+    public static final double TEAR = 0.34;
+
+    /** The Nether rift: a ragged tear with a dark, churning inside, a burning rim and purple rays around it. */
+    private static BufferedImage rift(int size, int frames) {
+        var image = new BufferedImage(size, size * frames, BufferedImage.TYPE_INT_ARGB);
+        var noise = new Noise(29);
+        for (int f = 0; f < frames; f++) {
+            double t = f / (double) frames, phase = 2 * Math.PI * t;
+            for (int y = 0; y < size; y++) {
+                double v = 1 - (y + 0.5) / size, h = (v - 0.03) / 0.94;
+                double shift = 0.035 * Math.sin(5 * v + phase) + 0.02 * Math.sin(13 * v - 2 * phase);
+                for (int x = 0; x < size; x++) {
+                    double u = 2 * (x + 0.5) / size - 1, side = u < 0 ? 0 : 7;
+                    double ragged = 0.75 + 0.5 * noise.periodic(16 * v + side, 4 * t, 16) - 0.12 * Math.sin(40 * v + 3 * phase);
+                    double width = h <= 0 || h >= 1 ? 0 : TEAR * tear(h) * ragged;
+                    double out = Math.abs(u - shift) - width;
+                    double ends = Math.min(1, Math.min(v, 1 - v) * 9) * Math.min(1, (1 - Math.abs(u)) * 5);
+                    double alpha;
+                    int rgb;
+                    if (out < 0) {
+                        double deep = Math.min(1, -out / 0.16);
+                        double swirl = noise.periodic(6 * u + 1.5 * Math.sin(4 * v + phase) + 8, 8 * v - 8 * t, 8)
+                            * noise.periodic(13 * u + 16, 16 * v + 16 * t, 16);
+                        rgb = FxTimeline.lerpRgb(0x16032E, 0x8E2BFF, Math.min(1, 1.9 * swirl));
+                        rgb = FxTimeline.lerpRgb(0xE27BFF, rgb, Math.sqrt(deep));
+                        alpha = 0.94;
+                    } else {
+                        double streak = 0.55 * noise.periodic(24 * u + 32, 2 * v - 4 * t, 64) + 0.45 * noise.periodic(61 * u + 128, 4 * v - 4 * t, 128);
+                        double ray = Math.min(1, 2.4 * streak * streak);
+                        double body = h <= 0 || h >= 1 ? 0 : Math.pow(tear(h), 0.6);
+                        alpha = ends * body * Math.min(1, 0.75 * Math.exp(-out * 11) + 0.75 * ray * Math.exp(-out * 3.6));
+                        rgb = FxTimeline.lerpRgb(0xC65BFF, 0x6A1FE0, Math.min(1, out * 2.6));
+                    }
+                    double rim = h <= 0 || h >= 1 ? 0 : gaussian(out / 0.022);
+                    rgb = FxTimeline.lerpRgb(rgb, 0xFFE3FF, 0.85 * rim);
+                    image.setRGB(x, f * size + y, (clamp(255 * Math.max(alpha, rim * 0.95)) << 24) | rgb);
+                }
+            }
+        }
+        return image;
+    }
+
+    /** The aurora in the rift's colours: violet at the foot, magenta above, white where it is brightest. */
+    private static BufferedImage purple(BufferedImage aurora) {
+        int size = aurora.getWidth();
+        for (int y = 0; y < aurora.getHeight(); y++) {
+            double v = 1 - (y % size) / (double) (size - 1);
+            for (int x = 0; x < size; x++) {
+                int argb = aurora.getRGB(x, y), alpha = argb >>> 24;
+                int rgb = FxTimeline.lerpRgb(0x7A2BFF, 0xD04BFF, Math.min(1, v * 1.6));
+                aurora.setRGB(x, y, (Math.min(255, alpha * 5 / 4) << 24) | FxTimeline.lerpRgb(rgb, 0xF6D2FF, Math.max(0, alpha / 255.0 - 0.45)));
+            }
+        }
+        return aurora;
     }
 
     private static double gaussian(double x) {

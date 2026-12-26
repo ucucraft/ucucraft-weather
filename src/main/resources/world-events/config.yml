@@ -156,6 +156,7 @@ events:
       hint-radius: 0               # 0 = announce the exact spot; otherwise a point within this many blocks
       kill-on-close: true
       rescue-on-restart: true      # a restart or reload brings players back instead of killing them
-      bossbar-radius: 48           # also show the countdown this close to the overworld portal
+      bossbar-radius: 48           # also show the countdown this close to the overworld end
+      notices: [600, 300, 60]      # seconds before a scheduled rift opens; everyone is told where, [] for no notice
       warnings: [300, 60, 30, 10]  # seconds before closing; players in the Nether are told
-      beam: true                   # a column of particles over the overworld portal
+      beam: true                   # the overworld end is giant, seen from afar; false = as small as the Nether end

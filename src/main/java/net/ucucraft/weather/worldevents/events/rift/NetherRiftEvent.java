@@ -11,7 +11,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
 /**
- * A Nether portal that opens somewhere in the wilderness for the event's duration, the only way
+ * A rift to the Nether that opens somewhere in the wilderness for the event's duration, the only way
  * into the Nether and back. Thin dispatcher over {@link RiftService}, which lives as long as the
  * plugin so a {@code /worldevent reload} never loses an open rift's blocks.
  */
@@ -27,6 +27,11 @@ public final class NetherRiftEvent extends WorldEvent {
     @Override
     protected boolean canStart(EventTrigger trigger) {
         return service.prepare(this, RiftSettings.parse(settings()), trigger);
+    }
+
+    @Override
+    protected void onUpcoming(java.time.Duration left) {
+        service.upcoming(this, RiftSettings.parse(settings()), left);
     }
 
     @Override

@@ -20,6 +20,7 @@ public record RiftSettings(
         boolean killOnClose,
         boolean rescueOnRestart,
         int bossbarRadius,
+        List<Integer> notices,
         List<Integer> warnings,
         boolean beam) {
 
@@ -27,16 +28,6 @@ public record RiftSettings(
         ConfigurationSection s = section != null ? section : new MemoryConfiguration();
         int min = Math.max(0, s.getInt("min-distance", 400));
         int max = Math.max(min + 16, s.getInt("max-distance", 3000));
-        List<Integer> warnings = new ArrayList<>();
-        for (Object raw : s.getList("warnings", List.of(300, 60, 30, 10))) {
-            try {
-                int seconds = Integer.parseInt(String.valueOf(raw).trim());
-                if (seconds > 0 && !warnings.contains(seconds)) warnings.add(seconds);
-            } catch (NumberFormatException ignored) {
-                // A typo in one entry should not drop the others.
-            }
-        }
-        warnings.sort(Comparator.reverseOrder());
         return new RiftSettings(
                 s.getString("world", ""),
                 s.getString("nether", ""),
@@ -48,7 +39,23 @@ public record RiftSettings(
                 s.getBoolean("kill-on-close", true),
                 s.getBoolean("rescue-on-restart", true),
                 Math.max(0, s.getInt("bossbar-radius", 48)),
-                List.copyOf(warnings),
+                seconds(s, "notices", List.of(600, 300, 60)),
+                seconds(s, "warnings", List.of(300, 60, 30, 10)),
                 s.getBoolean("beam", true));
+    }
+
+    /** A list of seconds, longest first. */
+    private static List<Integer> seconds(ConfigurationSection s, String key, List<Integer> fallback) {
+        List<Integer> out = new ArrayList<>();
+        for (Object raw : s.getList(key, fallback)) {
+            try {
+                int seconds = Integer.parseInt(String.valueOf(raw).trim());
+                if (seconds > 0 && !out.contains(seconds)) out.add(seconds);
+            } catch (NumberFormatException ignored) {
+                // A typo in one entry should not drop the others.
+            }
+        }
+        out.sort(Comparator.reverseOrder());
+        return List.copyOf(out);
     }
 }
