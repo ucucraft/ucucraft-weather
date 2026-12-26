@@ -129,7 +129,9 @@ componentconstructors['ucucrafttheme'] = function(dynmap, configuration) {
 		+ '<div><div class="uc-name"></div><div class="uc-sub"></div></div>'
 		+ '<button type="button" class="uc-snow" title="Snowfall on the map">' + SNOWFLAKE + '<span>Snow</span></button>';
 	badge.querySelector('.uc-name').textContent = title;
-	badge.querySelector('.uc-sub').textContent = subtitle + ' · Winter';
+	badge.querySelector('.uc-sub').textContent = subtitle;
+	// ucucraftweather.js adds the season the world is in.
+	badge.querySelector('.uc-sub').dataset.name = subtitle;
 	var toggle = badge.querySelector('.uc-snow');
 	L.DomEvent.disableClickPropagation(badge);
 	L.DomEvent.disableScrollPropagation(badge);

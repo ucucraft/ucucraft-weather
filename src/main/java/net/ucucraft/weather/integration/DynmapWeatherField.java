@@ -214,6 +214,7 @@ public final class DynmapWeatherField implements Runnable {
         String world = w.world.getName();
         var out = new StringBuilder();
         out.append(",\"fogThreshold\":").append(Json.write(service.settings().thresholds.fog()));
+        out.append(",\"season\":").append(Json.write(w.date(service.settings().calendar).season().displayName()));
         out.append(",\"timescale\":").append(Json.write(service.timescale()));
 
         var cyclones = new ArrayList<Map<String, Object>>();

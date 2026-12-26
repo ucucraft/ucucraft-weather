@@ -81,12 +81,20 @@ componentconstructors['ucucraftweather'] = function(dynmap, configuration) {
 		return data ? (Date.now() - data.loadedAt) / 1000 + data.lag : 0;
 	}
 
+	/** The season under the theme's title badge; the bare name when the data is old. */
+	function season(d) {
+		var sub = document.querySelector('.uc-brand .uc-sub');
+		if (!sub || !sub.dataset.name) return;
+		sub.textContent = sub.dataset.name + (d && d.season && Date.now() - d.time < STALE ? ' · ' + d.season : '');
+	}
+
 	function load() {
 		var world = dynmap.world && dynmap.world.name;
 		if (!world) return;
 		$.ajax({ url: 'ucucraft/' + fileName(world), dataType: 'json', cache: false })
 			.done(function(d) {
 				if (!dynmap.world || dynmap.world.name !== world) return;
+				season(d);
 				data = (d && d.world === world && Date.now() - d.time < STALE) ? decode(d) : null;
 				refreshStatic(false);
 			})
