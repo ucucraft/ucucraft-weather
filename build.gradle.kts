@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4.build.61-alpha")
+    compileOnly("io.papermc.paper:paper-api:26.4.1.build.90-beta")
     compileOnly("me.clip:placeholderapi:2.11.6")
     compileOnly("us.dynmap:dynmap-api:3.4-beta-3@jar")
     if (file("../ucucraft-natural-resources").isDirectory) {
@@ -31,7 +31,7 @@ dependencies {
         else files("libs/ucucraft-countries-0.9.0.jar")
     compileOnly(menus)
     testImplementation(menus)
-    testImplementation("io.papermc.paper:paper-api:26.4.build.61-alpha")
+    testImplementation("io.papermc.paper:paper-api:26.4.1.build.90-beta")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
@@ -59,6 +59,6 @@ tasks {
         systemProperty("ui.previewDir", layout.buildDirectory.dir("ui-previews").get().asFile.absolutePath)
     }
     runServer {
-        minecraftVersion("26.4")
+        minecraftVersion("26.4.1")
     }
 }
