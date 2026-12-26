@@ -151,6 +151,6 @@ Tested on a flat scratch world on 2026-12-23: lighting refused, old portals iner
 - [ ] Rifts open on island land 400 to 3,000 blocks out and never in the sea, on claims or within 4 chunks of them; how long the search takes (it reads generated chunks on the main thread)
 - [ ] The Nether end on real terrain near the scaled position: on a ledge when there is one, a carved chamber otherwise, never in lava
 - [ ] The Dynmap marker and the season line near the rift
-- [ ] How the giant rift looks and runs with many players around it, with shader packs, and without the weather pack
+- [ ] How the crystal rift and its particles run with many players around it, on weak computers and with shader packs
 - [ ] Players who were in the Nether before the update die on their first login while no rift is open: tell players before deploying
 

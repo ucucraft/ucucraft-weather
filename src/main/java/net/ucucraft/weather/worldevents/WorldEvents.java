@@ -60,10 +60,7 @@ public final class WorldEvents implements Listener {
     private final JavaPlugin host;
     private final java.io.File folder;
 
-    private final java.util.function.Supplier<net.ucucraft.weather.fx.Fx> fx;
-
-    public WorldEvents(JavaPlugin host, java.util.function.Supplier<net.ucucraft.weather.fx.Fx> fx) {
-        this.fx = fx;
+    public WorldEvents(JavaPlugin host) {
         this.host = host;
         this.folder = new java.io.File(host.getDataFolder(), FOLDER);
     }
@@ -86,7 +83,7 @@ public final class WorldEvents implements Listener {
         lang.reload(configManager.language(), configManager.prefixEnabled());
 
         blightService = new BlightService(host, folder, lang, random);
-        riftService = new RiftService(host, folder, lang, random, fx);
+        riftService = new RiftService(host, folder, lang, random);
 
         getServer().getPluginManager().registerEvents(this, host);
         registerEventTypes();

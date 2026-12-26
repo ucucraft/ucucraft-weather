@@ -89,6 +89,6 @@ public record RiftFrame(int x, int y, int z, boolean alongX) {
         double along = alongX ? px - x - 1 : pz - z - 1;
         double across = alongX ? pz - z - .5 : px - x - .5;
         double up = py - y;
-        return Math.hypot(along, across) <= 1.6 && up >= .5 && up <= 5;
+        return Math.abs(along) <= 2.6 && Math.abs(across) <= .8 && up >= .5 && up <= 5;
     }
 }

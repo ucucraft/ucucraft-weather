@@ -33,7 +33,7 @@ public record RiftSettings(
                 s.getString("nether", ""),
                 s.getBoolean("ban-player-portals", true),
                 min, max,
-                Math.max(1, s.getInt("attempts", 48)),
+                Math.max(1, s.getInt("attempts", 96)),
                 Math.max(0, s.getInt("claim-margin-chunks", 4)),
                 Math.max(0, s.getInt("hint-radius", 0)),
                 s.getBoolean("kill-on-close", true),

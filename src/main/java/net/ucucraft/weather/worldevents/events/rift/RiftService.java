@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
 import net.kyori.adventure.bossbar.BossBar;
@@ -20,7 +19,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.title.Title;
-import net.ucucraft.weather.fx.Fx;
 import net.ucucraft.weather.worldevents.event.EventTrigger;
 import net.ucucraft.weather.worldevents.event.StopReason;
 import net.ucucraft.weather.worldevents.event.WorldEvent;
@@ -81,7 +79,6 @@ public final class RiftService implements Listener {
     private final File file;
     private final LangManager lang;
     private final RandomGenerator random;
-    private final Supplier<Fx> fx;
 
     /** The rule set from config, even when the event is disabled; {@code null} without a nether-rift entry. */
     private RiftSettings rules;
@@ -97,8 +94,7 @@ public final class RiftService implements Listener {
     private final Map<UUID, Long> travelled = new HashMap<>();
     private final Map<UUID, Long> noticed = new HashMap<>();
 
-    public RiftService(JavaPlugin plugin, File folder, LangManager lang, RandomGenerator random, Supplier<Fx> fx) {
-        this.fx = fx;
+    public RiftService(JavaPlugin plugin, File folder, LangManager lang, RandomGenerator random) {
         this.plugin = plugin;
         this.file = new File(folder, "rift.yml");
         this.lang = lang;
@@ -113,7 +109,7 @@ public final class RiftService implements Listener {
 
     // ---------------------------------------------------------------- the run
 
-    private record Plan(World overworld, World nether, RiftFrame up, RiftFrame down, RiftSettings settings,
+    private record Plan(World overworld, World nether, RiftFrame up, RiftFrame down, RiftShape upShape, RiftShape downShape, RiftSettings settings,
                         int hintX, int hintZ) { }
 
     private static final class Run {
@@ -234,9 +230,13 @@ public final class RiftService implements Listener {
             hintX += (int) Math.round(Math.cos(angle) * distance);
             hintZ += (int) Math.round(Math.sin(angle) * distance);
         }
-        plan = new Plan(overworld, nether, up, down, settings, hintX, hintZ);
-        for (RiftFrame.Pos p : up.all()) reserved.add(new Key(overworld.getName(), p.x(), p.y(), p.z()));
-        for (RiftFrame.Pos p : down.all()) reserved.add(new Key(nether.getName(), p.x(), p.y(), p.z()));
+        World above = overworld, below = nether;
+        int floor = down.y();
+        RiftShape upShape = RiftShape.of(up, settings.beam() ? RiftShape.Size.GIANT : RiftShape.Size.SMALL, (x, z) -> surface(above, x, z), random);
+        RiftShape downShape = RiftShape.of(down, RiftShape.Size.SMALL, (x, z) -> cavern(below, x, floor, z), random);
+        plan = new Plan(overworld, nether, up, down, upShape, downShape, settings, hintX, hintZ);
+        reserve(overworld, up, plan.upShape());
+        reserve(nether, down, plan.downShape());
         return null;
     }
 
@@ -245,16 +245,16 @@ public final class RiftService implements Listener {
         forget();
         if (plan == null) return;
         Run run = new Run(plan, event.displayName());
-        build(run, plan.overworld(), plan.up(), false);
-        build(run, plan.nether(), plan.down(), true);
+        build(run, plan.overworld(), plan.up(), plan.upShape(), false);
+        build(run, plan.nether(), plan.down(), plan.downShape(), true);
         save(run);
         run.ends = event.endsAt().orElse(null);
         if (run.ends != null) run.total = Duration.between(Instant.now(), run.ends);
         run.bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.PURPLE, BossBar.Overlay.PROGRESS);
         this.run = run;
         plan.overworld().playSound(location(plan.overworld(), plan.up().centre()), Sound.BLOCK_END_PORTAL_SPAWN, 4f, .6f);
-        run.above = new RiftLight(plan.overworld(), plan.up(), plan.settings().beam() ? 44 : 16, random, fx.get());
-        run.below = new RiftLight(plan.nether(), plan.down(), 16, random, fx.get());
+        run.above = new RiftLight(plan.overworld(), plan.up(), plan.upShape().size(), random);
+        run.below = new RiftLight(plan.nether(), plan.down(), plan.downShape().size(), random);
         run.light = Bukkit.getScheduler().runTaskTimer(plugin, () -> shine(run), 1L, RiftLight.STEP);
         // After the generic "has begun" line, which WorldEvent sends once onStart returns.
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -448,8 +448,6 @@ public final class RiftService implements Listener {
 
     private static void dark(Run run) {
         run.light.cancel();
-        run.above.remove();
-        run.below.remove();
     }
 
     private static void hum(World world, RiftFrame frame) {
@@ -484,6 +482,9 @@ public final class RiftService implements Listener {
     private RiftFrame findSurface(World world, RiftSettings settings) {
         Location spawn = world.getSpawnLocation();
         Set<ChunkCoord> claims = new CountriesClaims().claimsByWorld().getOrDefault(world.getName(), Set.of());
+        // Open, even ground shows the whole gate; without any, the most open place found will do.
+        RiftFrame best = null;
+        int fewest = Integer.MAX_VALUE;
         for (int attempt = 0; attempt < settings.attempts(); attempt++) {
             double angle = random.nextDouble() * Math.PI * 2;
             double distance = settings.minDistance() + random.nextDouble() * (settings.maxDistance() - settings.minDistance());
@@ -492,9 +493,29 @@ public final class RiftService implements Listener {
             if (!world.getWorldBorder().isInside(new Location(world, x, 64, z))) continue;
             if (nearClaim(claims, x >> 4, z >> 4, settings.claimMarginChunks())) continue;
             RiftFrame frame = surfaceFrame(world, x, z, random.nextBoolean());
-            if (frame != null) return frame;
+            if (frame == null) continue;
+            int hidden = hidden(world, frame);
+            if (hidden == 0) return frame;
+            if (hidden < fewest) {
+                fewest = hidden;
+                best = frame;
+            }
         }
-        return null;
+        return best;
+    }
+
+    /** How many spots around a place are too steep, under water or under trees for the gate to show well. */
+    private static int hidden(World world, RiftFrame frame) {
+        int hidden = 0;
+        for (int along = -14; along <= 14; along += 2) {
+            for (int across = -14; across <= 14; across += 2) {
+                RiftFrame.Pos p = frame.at(along, 0, across);
+                int y = surface(world, p.x(), p.z());
+                if (y == RiftShape.NO_GROUND || Math.abs(y - frame.y()) > (Math.abs(across) <= 2 ? 2 : 5)
+                        || world.getHighestBlockYAt(p.x(), p.z(), HeightMap.MOTION_BLOCKING) > y + 2) hidden++;
+            }
+        }
+        return hidden;
     }
 
     private static boolean nearClaim(Set<ChunkCoord> claims, int cx, int cz, int margin) {
@@ -582,7 +603,7 @@ public final class RiftService implements Listener {
 
     // ---------------------------------------------------------------- blocks
 
-    private void build(Run run, World world, RiftFrame frame, boolean nether) {
+    private void build(Run run, World world, RiftFrame frame, RiftShape shape, boolean nether) {
         BlockData air = Material.AIR.createBlockData();
         // Holes in the floor are filled with the ground around them, so nothing but light marks the place.
         Block ground = world.getBlockAt(frame.x(), frame.y(), frame.z());
@@ -600,8 +621,58 @@ public final class RiftService implements Listener {
             else run.guarded.add(key(block));
         }
         for (RiftFrame.Pos p : frame.clearance()) set(run, world.getBlockAt(p.x(), p.y(), p.z()), air, true);
-        // Particles light nothing up, so the tear gets its glow from invisible light blocks.
-        for (RiftFrame.Pos p : frame.opening()) set(run, world.getBlockAt(p.x(), p.y(), p.z()), Material.LIGHT.createBlockData(), true);
+        Map<Material, BlockData> data = new HashMap<>();
+        for (Map.Entry<RiftFrame.Pos, Material> e : shape.blocks().entrySet()) {
+            RiftFrame.Pos p = e.getKey();
+            if (p.y() <= world.getMinHeight() || p.y() >= world.getMaxHeight()) continue;
+            Block block = world.getBlockAt(p.x(), p.y(), p.z());
+            if (block.getType() == Material.BEDROCK || block.getState(false) instanceof TileState) continue;
+            if (e.getValue() == Material.AIR && block.isEmpty()) {
+                run.guarded.add(key(block));
+                continue;
+            }
+            set(run, block, data.computeIfAbsent(e.getValue(), Material::createBlockData), true);
+        }
+        free(world, frame, shape);
+    }
+
+    /** People gather where the rift was announced: nobody may be left inside its crystals. */
+    private static void free(World world, RiftFrame frame, RiftShape shape) {
+        Location landing = landing(world, frame);
+        for (Player player : List.copyOf(world.getPlayers())) {
+            if (player.getGameMode() == GameMode.SPECTATOR || player.getLocation().distanceSquared(landing) > 60 * 60) continue;
+            var box = player.getBoundingBox();
+            boolean stuck = false;
+            for (int x = (int) Math.floor(box.getMinX()); x <= Math.floor(box.getMaxX()); x++) {
+                for (int y = (int) Math.floor(box.getMinY() + .1); y <= Math.floor(box.getMaxY()); y++) {
+                    for (int z = (int) Math.floor(box.getMinZ()); z <= Math.floor(box.getMaxZ()); z++) {
+                        stuck |= shape.blocks().containsKey(new RiftFrame.Pos(x, y, z)) && world.getBlockAt(x, y, z).getType().isSolid();
+                    }
+                }
+            }
+            if (stuck) player.teleport(landing, TeleportCause.PLUGIN);
+        }
+    }
+
+    private void reserve(World world, RiftFrame frame, RiftShape shape) {
+        for (RiftFrame.Pos p : frame.all()) reserved.add(new Key(world.getName(), p.x(), p.y(), p.z()));
+        for (RiftFrame.Pos p : shape.blocks().keySet()) reserved.add(new Key(world.getName(), p.x(), p.y(), p.z()));
+    }
+
+    /** The top of the ground in the open, or nothing on water and trees. */
+    private static int surface(World world, int x, int z) {
+        if (!world.isChunkGenerated(x >> 4, z >> 4)) return RiftShape.NO_GROUND;
+        int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        Material top = world.getBlockAt(x, y, z).getType();
+        return top.isSolid() && !Tag.LOGS.isTagged(top) && !Tag.LEAVES.isTagged(top) ? y : RiftShape.NO_GROUND;
+    }
+
+    /** The Nether has a roof, so its ground is looked for around the height of the rift. */
+    private static int cavern(World world, int x, int y, int z) {
+        for (int at = y + 3; at >= y - 5; at--) {
+            if (world.getBlockAt(x, at, z).getType().isSolid() && world.getBlockAt(x, at + 1, z).isEmpty()) return at;
+        }
+        return RiftShape.NO_GROUND;
     }
 
     private void set(Run run, Block block, BlockData data, boolean guard) {

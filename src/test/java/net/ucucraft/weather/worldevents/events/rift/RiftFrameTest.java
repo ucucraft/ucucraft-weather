@@ -55,14 +55,30 @@ class RiftFrameTest {
     }
 
     @Test
-    void theTearIsPointedAndOpensSlowly() {
-        assertEquals(0, net.ucucraft.weather.fx.PackBuilder.tear(0), 1e-6);
-        assertEquals(0, net.ucucraft.weather.fx.PackBuilder.tear(1), 1e-6);
-        assertTrue(net.ucucraft.weather.fx.PackBuilder.tear(.45) > .95);
-        assertEquals(0, RiftLight.opening(0, false), 1e-6);
-        assertEquals(1, RiftLight.opening(500, false), 1e-6);
-        assertTrue(RiftLight.opening(500, true) < 1);
-        for (double u = -1; u <= 1; u += .1) assertTrue(Math.abs(RiftLight.fold(u, 12.3, 1)) <= 1);
+    void crystalGateLeavesTheWayInClear() {
+        for (RiftShape.Size size : RiftShape.Size.values()) {
+            for (boolean alongX : new boolean[]{true, false}) {
+                RiftFrame f = new RiftFrame(10, 64, -20, alongX);
+                RiftShape shape = RiftShape.of(f, size, (x, z) -> 64, new java.util.Random(3));
+                for (RiftFrame.Pos p : f.clearance()) {
+                    var m = shape.blocks().get(p);
+                    assertTrue(m == null || m == org.bukkit.Material.AIR || m == org.bukkit.Material.LIGHT, p + " " + m);
+                }
+                int top = shape.blocks().keySet().stream().mapToInt(RiftFrame.Pos::y).max().orElse(0) - 64;
+                assertEquals(size.height, top, 1);
+                assertTrue(RiftShape.width(size, 1) > 1, "too narrow to walk into");
+                double[] middle = f.point(0, 1, 0);
+                assertTrue(f.touches(middle[0], middle[1], middle[2]));
+            }
+        }
+    }
+
+    @Test
+    void crystalsSkipColumnsWithoutGround() {
+        RiftFrame f = new RiftFrame(0, 64, 0, true);
+        RiftShape shape = RiftShape.of(f, RiftShape.Size.GIANT, (x, z) -> RiftShape.NO_GROUND, new java.util.Random(3));
+        assertFalse(shape.blocks().containsValue(org.bukkit.Material.PURPLE_STAINED_GLASS));
+        assertTrue(shape.blocks().containsValue(org.bukkit.Material.CRYING_OBSIDIAN));
     }
 
     @Test

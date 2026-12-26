@@ -151,7 +151,7 @@ events:
       ban-player-portals: true
       min-distance: 400            # blocks from the world spawn
       max-distance: 3000
-      attempts: 48                 # random spots tried before giving up
+      attempts: 96                 # random spots tried before giving up
       claim-margin-chunks: 4       # stay this far from Countries claims
       hint-radius: 0               # 0 = announce the exact spot; otherwise a point within this many blocks
       kill-on-close: true
