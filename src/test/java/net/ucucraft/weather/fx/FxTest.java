@@ -46,6 +46,25 @@ class FxTest {
     }
 
     @Test
+    void anEclipseHidesTheVanillaSunAndMoonAtEveryLevel() {
+        var t = new FxTimeline(LOOKS, 16);
+        var layout = t.layout();
+        var tracks = JsonParser.parseString(t.datapack("test").get("data/ucucraft_weather/timeline/fx_post.json"))
+            .getAsJsonObject().getAsJsonObject("tracks");
+        for (String body : List.of("minecraft:visual/sun_angle", "minecraft:visual/moon_angle")) {
+            assertEquals("alpha_blend", tracks.getAsJsonObject(body).get("modifier").getAsString());
+            for (int slot = 0; slot < layout.slots(); slot++) {
+                boolean eclipse = slot >= layout.eclipseSlot(1) && slot <= layout.eclipseSlot(FxTimeline.ECLIPSE_LEVELS);
+                var angle = valueAt(tracks, body, FxTimeline.clientTime(0, slot)).getAsJsonObject();
+                assertEquals(eclipse ? 1 : 0, angle.get("alpha").getAsDouble(), 1e-9, body + " in slot " + slot);
+                if (eclipse) assertEquals(180, angle.get("value").getAsDouble(), 1e-9, "straight down at any time of day");
+            }
+        }
+        assertEquals("#00ffffff", valueAt(tracks, "minecraft:visual/sunrise_sunset_color",
+            FxTimeline.clientTime(0, layout.eclipseSlot(1))).getAsString(), "no sunrise glow without a sun");
+    }
+
+    @Test
     void serverTimelineDarkensTheEclipseOnItsOwnClock() {
         Map<String, String> files = new FxTimeline(LOOKS, 16).datapack("test");
         assertEquals("{}", files.get("data/ucucraft_weather/world_clock/events.json"), "the event clock");
@@ -59,7 +78,7 @@ class FxTest {
             FxTimeline.serverTicks(FxTimeline.ECLIPSE_LEVELS)).getAsDouble(), 1e-6, "totality is as dark as night");
         assertTrue(valueAt(tracks, "minecraft:gameplay/monsters_burn", FxTimeline.serverTicks(FxTimeline.SHADE - 1)).getAsBoolean());
         assertFalse(valueAt(tracks, "minecraft:gameplay/monsters_burn", FxTimeline.serverTicks(FxTimeline.SHADE)).getAsBoolean(),
-            "undead walk in the moon's shadow");
+            "undead walk under the black sun");
         assertEquals("and", tracks.getAsJsonObject("minecraft:gameplay/monsters_burn").get("modifier").getAsString());
         for (var track : tracks.entrySet()) {
             var keys = track.getValue().getAsJsonObject().getAsJsonArray("keyframes");
@@ -137,8 +156,6 @@ class FxTest {
         assertEquals(layout.bloodSlot(FxTimeline.BLOOD_LEVELS), sky.choose(new FogChoice("mist", 0.3, "t"), blood));
         assertEquals(layout.slots() - 1, layout.bloodSlot(FxTimeline.BLOOD_LEVELS), "blood moon slots come last");
         assertTrue(layout.bloodSlot(1) > layout.auroraSlot(FxTimeline.AURORA_LEVELS));
-        assertEquals(1, new SkyFx.Look(SkyFx.Look.Kind.ECLIPSE, 0.5, 0).coverage(), 1e-9, "moon centred: total");
-        assertEquals(0.25, new SkyFx.Look(SkyFx.Look.Kind.ECLIPSE, 0.1, 0.75).coverage(), 1e-9);
         assertEquals(-1, new SkyFx(null).choose(new FogChoice("ash", 1, "t"), eclipse), "no data pack");
     }
 
@@ -148,7 +165,7 @@ class FxTest {
         var meta = JsonParser.parseString(new String(files.get("pack.mcmeta"))).getAsJsonObject().getAsJsonObject("pack");
         assertEquals(PackBuilder.RESOURCE_FORMAT, meta.get("min_format").getAsInt());
         for (String model : List.of(PackBuilder.AURORA_GREEN, PackBuilder.AURORA_VIOLET, PackBuilder.WAVE, PackBuilder.PLUME, PackBuilder.FUNNEL, PackBuilder.LAVA_JET,
-                PackBuilder.ECLIPSE, PackBuilder.ECLIPSE_MOON, PackBuilder.BLOOD_MOON)) {
+                PackBuilder.ECLIPSE, PackBuilder.BLOOD_MOON)) {
             assertTrue(files.containsKey("assets/ucucraft_weather/items/" + model + ".json"), model);
             assertTrue(files.containsKey("assets/ucucraft_weather/models/item/" + model + ".json"), model);
         }
@@ -171,13 +188,10 @@ class FxTest {
         assertFalse(files.containsKey("assets/minecraft/textures/environment/celestial/moon/new_moon.png"));
         var corona = ImageIO.read(new ByteArrayInputStream(files.get("assets/ucucraft_weather/textures/item/eclipse_corona.png")));
         int c = corona.getWidth() / 2, half = corona.getWidth() / 8;
-        assertEquals(0xFF000000, corona.getRGB(c, c), "black moon");
+        assertEquals(0xFF000000, corona.getRGB(c, c), "black sun");
         assertEquals(0xFF000000, corona.getRGB(c - half, c - half), "square like the vanilla sun, not a disc");
-        assertNotEquals(0xFF000000, corona.getRGB(c - half - 1, c), "the corona starts at the moon's edge");
-        assertEquals(PackBuilder.MOON_WIDTH * 4, PackBuilder.CORONA_WIDTH, 1e-6, "corona centre matches the moon display");
-        var moon = ImageIO.read(new ByteArrayInputStream(files.get("assets/ucucraft_weather/textures/item/eclipse_moon.png")));
-        for (int y = 0; y < moon.getHeight(); y++)
-            for (int x = 0; x < moon.getWidth(); x++) assertEquals(255, moon.getRGB(x, y) >>> 24, "the eclipse moon is opaque");
+        assertNotEquals(0xFF000000, corona.getRGB(c - half - 1, c), "the corona starts at the black square's edge");
+        assertTrue(PackBuilder.CORONA_WIDTH / 4 > 9.6, "the black square covers the vanilla sun's face");
         var item = JsonParser.parseString(new String(files.get("assets/ucucraft_weather/items/blood_moon.json"))).getAsJsonObject();
         var tint = item.getAsJsonObject("model").getAsJsonArray("tints").get(0).getAsJsonObject();
         assertEquals("minecraft:custom_model_data", tint.get("type").getAsString(), "the blood moon reddens through its tint");

@@ -19,12 +19,12 @@ import java.util.function.IntFunction;
  *
  * <p>Two timelines are generated. {@code fx_pre} runs before vanilla {@code day}, so the
  * day-night multipliers still darken fog at night. {@code fx_post} runs after it, for values the
- * day timeline would override: the sun angle (eclipse) and the night sky tint (aurora).
+ * day timeline would override: the sun and moon angles (eclipse) and the night sky tint (aurora).
  *
  * <p>A third timeline, {@code fx_server}, follows the plugin's own paused clock
  * ({@link #EVENT_CLOCK}) instead of the overworld clock. It carries the server-side gameplay
  * values of a sky event: during an eclipse the server darkens the sky light level and lets
- * monsters walk in the shade of the moon, so natural spawning works as at night. The plugin moves
+ * monsters walk in the shade, so natural spawning works as at night. The plugin moves
  * that clock to the level of the running eclipse ({@link #serverTicks}).
  *
  * <p>A fourth timeline, {@code fx_season}, follows the paused season clock ({@link #SEASON_CLOCK})
@@ -45,8 +45,6 @@ public final class FxTimeline {
     /** Ticks per slot: reserved span for one look. */
     public static final long SLOT = 2 * PERIOD;
     public static final int ECLIPSE_LEVELS = 10, AURORA_LEVELS = 6, BLOOD_LEVELS = 6;
-    /** Eclipse levels from here on are totality: the sun hides behind the moon. */
-    public static final int TOTALITY = 9;
     /** The plugin's world clock for server-side event values; paused at {@link #serverTicks}. */
     public static final String EVENT_CLOCK = NAMESPACE + ":events";
     /** Ticks of the event clock between two eclipse levels. */
@@ -346,8 +344,11 @@ public final class FxTimeline {
 
     private JsonObject post() {
         var tracks = new LinkedHashMap<String, JsonObject>();
-        // Totality reserves the sun position for the eclipse-only corona display.
-        tracks.put("minecraft:visual/sun_angle", track("add", 0f, slot -> eclipseLevel(slot) >= TOTALITY ? 180f : null));
+        // An eclipse turns the vanilla sun and moon straight down, out of sight whatever the time, and
+        // drops the sunrise glow: the pack's black sun is alone in the sky.
+        for (String body : List.of("sun_angle", "moon_angle"))
+            tracks.put("minecraft:visual/" + body, track("alpha_blend", angle(0, 0), slot -> eclipseLevel(slot) > 0 ? angle(180, 1) : null));
+        tracks.put("minecraft:visual/sunrise_sunset_color", track("multiply", "#ffffffff", slot -> eclipseLevel(slot) > 0 ? "#00ffffff" : null));
         // After day, so night does not erase them. Aurora: a dark blue sky, faint green ground light
         // and brighter stars. Blood moon: a deep red night and red moonlight on the ground.
         tracks.put("minecraft:visual/sky_color", track("alpha_blend", "#00000000", slot -> {
@@ -423,6 +424,7 @@ public final class FxTimeline {
     private static void value(JsonObject key, Object v) {
         if (v instanceof Number n) key.addProperty("value", n);
         else if (v instanceof Boolean b) key.addProperty("value", b);
+        else if (v instanceof JsonObject o) key.add("value", o);
         else key.addProperty("value", v.toString());
     }
 
@@ -460,6 +462,14 @@ public final class FxTimeline {
     }
 
     // Helpers
+
+    /** An angle for {@code alpha_blend}: alpha 0 keeps the timeline's own angle, 1 replaces it. */
+    private static JsonObject angle(float degrees, float alpha) {
+        JsonObject o = new JsonObject();
+        o.addProperty("value", degrees);
+        o.addProperty("alpha", alpha);
+        return o;
+    }
 
     static String argb(double alpha, int rgb) {
         int a = (int) Math.round(Math.clamp(alpha, 0, 1) * 255);

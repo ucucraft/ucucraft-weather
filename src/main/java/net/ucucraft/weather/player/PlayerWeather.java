@@ -56,7 +56,7 @@ public final class PlayerWeather implements Listener {
         double fadeBudget;
         net.ucucraft.weather.fx.SkyFx.Look sky;
         net.ucucraft.weather.fx.SkyFx.Look skyOverride;
-        ItemDisplay corona, moon, bloodMoon;
+        ItemDisplay corona, bloodMoon;
         int bloodTint = -1;
         List<ItemDisplay> riding = List.of();
         int rideAge;
@@ -201,8 +201,8 @@ public final class PlayerWeather implements Listener {
 
     /**
      * Sun and moon pieces drawn by the pack in front of the vanilla sky, 64 blocks out along the
-     * sun's or moon's direction: the eclipse moon sliding across the sun, the corona while the
-     * timeline hides the sun at totality, and the blood moon over the vanilla moon.
+     * sun's or moon's direction: the eclipse's black sun, in place of the vanilla sun the timeline
+     * hides, and the blood moon over the vanilla moon.
      */
     private void celestial(Player p, State state) {
         var fx = service.fx();
@@ -215,24 +215,10 @@ public final class PlayerWeather implements Listener {
         anchor.setYaw(0);
         anchor.setPitch(0);
 
-        Integer slot = fx.sky().slot(p);
-        var layout = fx.sky().layout();
-        boolean eclipse = pack && look != null && look.kind() == net.ucucraft.weather.fx.SkyFx.Look.Kind.ECLIPSE && sy > -0.15;
-        boolean totality = eclipse && slot != null && layout != null && slot >= layout.eclipseSlot(FxTimeline.TOTALITY)
-            && slot <= layout.eclipseSlot(FxTimeline.ECLIPSE_LEVELS);
-        if (totality) {
+        if (pack && look != null && look.kind() == net.ucucraft.weather.fx.SkyFx.Look.Kind.ECLIPSE && sy > -0.15) {
             state.corona = ensure(p, state.corona, PackBuilder.ECLIPSE, anchor);
             sky(p, state.corona, sx, sy, PackBuilder.SKY_DISTANCE, new Vector3f(), PackBuilder.CORONA_WIDTH);
         } else state.corona = remove(state.corona);
-
-        if (eclipse && look.coverage() > 0) {
-            // The moon crosses along the sun's path, tilted a little so it passes off-centre.
-            float tx = (float) -Math.cos(angle), ty = (float) -Math.sin(angle);
-            float reach = (float) (look.moon() * (PackBuilder.MOON_WIDTH + 9.6) / 2);
-            var offset = new Vector3f(tx * 0.95f, ty * 0.95f, 0.31f).normalize().mul(reach);
-            state.moon = ensure(p, state.moon, PackBuilder.ECLIPSE_MOON, anchor);
-            sky(p, state.moon, sx, sy, PackBuilder.SKY_DISTANCE - 1, offset, PackBuilder.MOON_WIDTH);
-        } else state.moon = remove(state.moon);
 
         if (pack && look != null && look.kind() == net.ucucraft.weather.fx.SkyFx.Look.Kind.BLOOD_MOON && -sy > -0.15) {
             boolean fresh = state.bloodMoon == null || !state.bloodMoon.isValid();
@@ -254,7 +240,7 @@ public final class PlayerWeather implements Listener {
      * because the client forgets riders when the player respawns or a real passenger gets on or off.
      */
     private void ride(Player p, State state) {
-        var pieces = java.util.stream.Stream.of(state.corona, state.moon, state.bloodMoon).filter(Objects::nonNull).toList();
+        var pieces = java.util.stream.Stream.of(state.corona, state.bloodMoon).filter(Objects::nonNull).toList();
         if (!pieces.equals(state.riding)) {
             state.riding = pieces;
             state.rideAge = 0;
@@ -294,7 +280,6 @@ public final class PlayerWeather implements Listener {
 
     private void removeDisc(State state) {
         state.corona = remove(state.corona);
-        state.moon = remove(state.moon);
         state.bloodMoon = remove(state.bloodMoon);
     }
 

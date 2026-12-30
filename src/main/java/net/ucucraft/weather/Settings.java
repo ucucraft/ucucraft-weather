@@ -23,7 +23,8 @@ public final class Settings {
     public record HeatSources(boolean enabled, int radius, double warmth, Set<Material> blocks) {}
 
     public record Rain(double lightningPerMinute, boolean realLightning, double[] lightningDistance,
-                       ParticleSpec snow, int snowCount, double snowSpread, Set<String> snowyBiomes, double snowCoverage) {}
+                       ParticleSpec snow, int snowCount, double snowSpread, Set<String> snowyBiomes, double snowCoverage,
+                       boolean wetsMobs) {}
 
     public record WindFx(boolean particles, double particleMin, ParticleSpec particle, int count, double speed,
                          boolean leaves, ParticleSpec leaf, int leafCount, List<String> leafBiomes,
@@ -155,7 +156,7 @@ public final class Settings {
         rain = new Rain(config.getDouble("rain.lightning-per-minute", 4), config.getBoolean("rain.real-lightning", false),
             Specs.range(config.get("rain.lightning-distance"), 80), Specs.particle(snow, "rain.snow-particles", log),
             snow.getInt("count", 40), snow.getDouble("spread", 10), Set.copyOf(config.getStringList("rain.snowy-biomes")),
-            Shapes.clamp01(config.getDouble("rain.snow-coverage", 0.75)));
+            Shapes.clamp01(config.getDouble("rain.snow-coverage", 0.75)), config.getBoolean("rain.wets-mobs", true));
 
         ConfigurationSection wp = section(config, "wind.particles"), wl = section(config, "wind.leaves");
         windFx = new WindFx(wp.getBoolean("enabled", true), wp.getDouble("min-strength", 0.45),

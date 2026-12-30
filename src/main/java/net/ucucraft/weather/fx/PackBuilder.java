@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream;
 import javax.imageio.ImageIO;
 
 /**
- * Builds the weather resource pack in memory: the eclipse moon and corona, the blood moon, item
+ * Builds the weather resource pack in memory: the eclipse's black sun, the blood moon, item
  * models for display-entity effects (aurora curtains, tsunami wave, eruption plume and lava jet, tornado funnel),
  * sound events, and the season shaders that repaint grass and leaves (see {@link SeasonClock}). Textures are drawn here, so the pack needs no art files and is rebuilt on every
  * start. Sun and moon pieces are square, like vanilla's.
@@ -30,7 +30,7 @@ public final class PackBuilder {
 
     /** Item models the plugin puts on display entities. */
     public static final String AURORA_GREEN = "aurora_green", AURORA_VIOLET = "aurora_violet", WAVE = "wave",
-        PLUME = "plume", FUNNEL = "funnel", LAVA_JET = "lava_jet", ECLIPSE = "eclipse_corona", ECLIPSE_MOON = "eclipse_moon",
+        PLUME = "plume", FUNNEL = "funnel", LAVA_JET = "lava_jet", ECLIPSE = "eclipse_corona",
         BLOOD_MOON = "blood_moon";
 
     /*
@@ -40,10 +40,8 @@ public final class PackBuilder {
      */
     /** Distance of sun and moon displays from the eye. */
     public static final float SKY_DISTANCE = 64;
-    /** Width of the eclipse moon at 64 blocks: a little over the sun's 9.6, so totality hides it all. */
-    public static final float MOON_WIDTH = 10;
-    /** The corona texture is four moon widths across; its black centre is the moon. */
-    public static final float CORONA_WIDTH = 4 * MOON_WIDTH;
+    /** Width of the black sun with its corona: the black square is a quarter of it, a little over the sun's 9.6. */
+    public static final float CORONA_WIDTH = 4 * 10;
     /** Width of the blood moon sheet: its face (20 of 64 pixels) is 5.2 blocks, over vanilla's 4.8. */
     public static final float BLOOD_MOON_WIDTH = 5.2f * 64 / 20;
 
@@ -101,8 +99,6 @@ public final class PackBuilder {
 
         out.put("assets/" + NS + "/textures/item/" + ECLIPSE + ".png", png(corona(64)));
         sheet(out, ECLIPSE, ECLIPSE);
-        out.put("assets/" + NS + "/textures/item/" + ECLIPSE_MOON + ".png", png(eclipseMoon(16)));
-        sheet(out, ECLIPSE_MOON, ECLIPSE_MOON);
         out.put("assets/" + NS + "/textures/item/" + BLOOD_MOON + ".png", png(bloodMoon(64)));
         tintedSheet(out, BLOOD_MOON, BLOOD_MOON);
 
@@ -305,13 +301,13 @@ public final class PackBuilder {
     // Textures
 
     /**
-     * Eclipse at totality, in the square style of the vanilla sun: the moon's black square
+     * The eclipse's black sun, in the square style of the vanilla sun: a black square
      * (the middle quarter) ringed by a thin pink chromosphere and a white-blue corona with
      * streamers. Pixel art: no smoothing between texels.
      */
     static BufferedImage corona(int size) {
         var img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        double c = (size - 1) / 2.0, half = size / 8.0;                        // moon: a quarter of the width
+        double c = (size - 1) / 2.0, half = size / 8.0;                        // black square: a quarter of the width
         var noise = new Noise(7);
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++) {
@@ -328,20 +324,6 @@ public final class PackBuilder {
                 i = Math.round(i * 6) / 6.0;                                       // a few flat steps, like vanilla art
                 int red = clamp(215 + 40 * i + ring * 40), green = clamp(225 + 30 * i - ring * 90), blue = clamp(255 - ring * 40);
                 img.setRGB(x, y, argb(clamp(255 * i * edge(square, size / 2.0)), red, green, blue));
-            }
-        return img;
-    }
-
-    /** The moon in front of the sun during the partial phases: an opaque dark square with a faint rim. */
-    static BufferedImage eclipseMoon(int size) {
-        var img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        var noise = new Noise(23);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++) {
-                boolean rim = x == 0 || y == 0 || x == size - 1 || y == size - 1;
-                double n = noise.periodic(x / 4.0, y / 4.0, 4);
-                int l = clamp(16 + 8 * n + (rim ? 10 : 0));
-                img.setRGB(x, y, argb(255, l, clamp(l * 1.05), clamp(l * 1.35)));
             }
         return img;
     }

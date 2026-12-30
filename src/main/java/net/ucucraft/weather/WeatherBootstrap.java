@@ -67,7 +67,7 @@ public final class WeatherBootstrap implements PluginBootstrap {
     private static FxTimeline.SkyMist skyMist(YamlConfiguration events, String event) {
         String path = "events." + event + ".fog.";
         // Give the upper arc room above the horizon without changing haze in ordinary weather.
-        // Keep the eclipse moon, corona and blood moon (64 blocks out) clear of the mist.
+        // Keep the black sun and the blood moon (64 blocks out) clear of the mist.
         double minEnd = event.equals("aurora")
             ? 2.8 * Math.clamp(events.getDouble("events.aurora.curtains.distance", 160), 30, 320) : 160;
         String profile = events.getString(path + "profile");

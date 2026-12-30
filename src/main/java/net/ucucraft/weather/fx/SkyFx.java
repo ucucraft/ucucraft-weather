@@ -11,22 +11,9 @@ import org.bukkit.entity.Player;
  * slot (see {@link FxTimeline}). Only sends a time packet when the slot changes.
  */
 public final class SkyFx {
-    /**
-     * An event's sky at a player, strength 0..1. For an eclipse, {@code moon} is where the moon
-     * stands against the sun: −1 at first contact, 0 centred (totality), +1 at last contact. The
-     * sky only darkens strongly near totality. Kinds are in priority order.
-     */
-    public record Look(Kind kind, double strength, double moon) {
+    /** An event's sky at a player, strength 0..1. Kinds are in priority order. */
+    public record Look(Kind kind, double strength) {
         public enum Kind { ECLIPSE, BLOOD_MOON, AURORA }
-
-        public Look(Kind kind, double strength) {
-            this(kind, strength, strength >= 1 ? 0 : -(1 - Math.clamp(strength, 0, 1)));
-        }
-
-        /** 0..1 of the sun hidden by the moon. */
-        public double coverage() {
-            return 1 - Math.min(1, Math.abs(moon));
-        }
     }
 
     private final FxTimeline.Layout layout;

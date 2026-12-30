@@ -34,6 +34,7 @@ public final class WeatherPlugin extends JavaPlugin implements Listener {
     private GrowthListener growth;
     private Fx fx;
     private net.ucucraft.weather.world.ShoreIce ice;
+    private net.ucucraft.weather.world.RainContact rain;
     private Runnable clearMap;
     private WeatherCommand command;
     private net.ucucraft.weather.player.Gear gear;
@@ -86,6 +87,8 @@ public final class WeatherPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(service.fluids(), this);
         ice = new net.ucucraft.weather.world.ShoreIce(service);
         pm.registerEvents(ice, this);
+        rain = new net.ucucraft.weather.world.RainContact(service);
+        pm.registerEvents(rain, this);
         for (var world : getServer().getWorlds())
             for (var chunk : world.getLoadedChunks()) {
                 service.fluids().resume(chunk);
@@ -148,6 +151,7 @@ public final class WeatherPlugin extends JavaPlugin implements Listener {
         Settings.Performance perf = service.settings().performance;
         var scheduler = getServer().getScheduler();
         tasks.add(scheduler.runTaskTimer(this, ice::tick, 20, 20));
+        tasks.add(scheduler.runTaskTimer(this, rain::tick, 8, net.ucucraft.weather.world.RainContact.INTERVAL));
         if (clearMap != null) clearMap.run();
         clearMap = null;
         if (getConfig().getBoolean("dynmap.enabled", true) && getServer().getPluginManager().isPluginEnabled("dynmap")) {

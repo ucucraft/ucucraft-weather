@@ -112,7 +112,7 @@ ui:
 # What players read during events. An empty string skips the line.
 events:
   solar_eclipse:
-    announce: "<gray>The moon is creeping across the sun…"
+    announce: "<gray>The sun has gone black…"
     sleep: "<gray>You can't sleep while the sun is dark."
   volcanic_eruption:
     announce: "<red>The ground trembles. The volcano is waking!"

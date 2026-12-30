@@ -46,12 +46,10 @@ events:
     # are ignored.
     daily-chance: 0.05
     cooldown: 0s
-    # Global. partial: how long the moon takes to cover the sun, and again to leave it. total: how
-    # long the sun stays fully hidden. The event ends when the sun is clear. The sky only darkens
-    # strongly near and during totality; the server darkens too, so monsters spawn and the undead
-    # stop burning, as at night.
-    partial: 90s
-    total: 150s
+    # Global. total: how long the eclipse lasts. All that time a black sun with a corona stands in
+    # place of the sun and the moon, and the sky is dark. The server darkens too, so monsters spawn
+    # and the undead stop burning, as at night.
+    total: 330s
     temperature: -4
     # Beds don't work while the sun is dark (set true to allow sleeping).
     sleep: false

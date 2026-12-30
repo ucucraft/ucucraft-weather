@@ -23,8 +23,9 @@ In autumn the orange dappled forest's grass came out magenta and swamp vines pur
 
 **Kind:** Needs testing · **Environment:** staging server with a real client and the weather pack
 
-- With `daily-chance: 1` on solar_eclipse, the eclipse starts within a second of sunrise (`time set 0`), the moon slides onto the sun in about 90 s, totality lasts about 150 s, and the event ends when the sun is clear.
-- The moon and corona glide with the sun, with no jumps or lag, also while walking; the sky does not step darker the moment the moon touches the sun.
+- With `daily-chance: 1` on solar_eclipse, the eclipse starts within a second of sunrise (`time set 0`): the vanilla sun and moon are gone at once, the black sun with its corona is alone in the sky, and it stays dark for 330 s.
+- The black sun glides with the time of day, with no jumps or lag, also while walking. No orange sunrise glow shows under it, and no vanilla sun or moon at any point of the eclipse.
+- Local rain puts out burning mobs with a hiss, and endermen caught in it teleport away (protocol row 3.10).
 - With `music.chance: 1` on sandstorm, a forced sandstorm plays the note block tune to players inside it, on the music slider, and stops when the storm ends.
 - The season line above the hotbar names a running event without a countdown.
 

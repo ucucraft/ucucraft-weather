@@ -81,6 +81,9 @@ conditions:
   cold: -8
 
 rain:
+  # Local rain acts on mobs and players as vanilla rain does: it puts out fire, keeps the undead
+  # from burning by day, and hurts endermen (which teleport away), blazes, striders and snow golems.
+  wets-mobs: true
   # Lightning near players in storms: strikes per minute at storm level 1.
   lightning-per-minute: 4
   # false: visual strike with thunder only. true: real lightning (fires, charged creepers).
@@ -175,7 +178,7 @@ fog:
 sky:
   enabled: true
 
-# The weather resource pack: eclipse moon and corona, blood moon, aurora curtains, tsunami wave, eruption plume and
+# The weather resource pack: the eclipse's black sun, blood moon, aurora curtains, tsunami wave, eruption plume and
 # the custom sounds. Built at startup (a copy is written to UcucraftWeather-Pack.zip for merging
 # into another pack) and offered on join next to other packs. Players without it still get real
 # fog and skies, with particles and vanilla sounds instead of models and custom sounds.
